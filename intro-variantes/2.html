@@ -1,0 +1,61 @@
+<!-- Variante /2 · boceto B "Apertura": el logo crece desde la costura central y se abre como dos puertas. -->
+<!--@head-->
+<style>
+.lv-intro{--run:100svh}
+.lv-intro .shade{background:radial-gradient(ellipse at 50% 50%,rgba(4,17,6,.78),rgba(4,17,6,.45) 70%)}
+.lv-intro .copy{inset:0;display:grid;place-content:center;text-align:center;padding:0 max(4vw,18px);opacity:0}
+.lv-intro .copy h1{font-size:clamp(34px,8vw,120px);line-height:.98;letter-spacing:-.01em;margin:0}
+.lv-intro .copy h1 span{color:var(--cian)}
+.lv-intro .copy h1 .nw{color:inherit;white-space:nowrap}
+.lv-intro .copy p{max-width:540px;margin:18px auto 26px;font-size:18px}
+.lv-intro .copy .lbl{margin:0 0 14px}
+.lv-intro .copy .btns{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+@media(max-width:700px){.lv-intro .copy p{font-size:16px}}
+</style>
+<!--@body-->
+<section class="lv-intro" id="top" aria-label="Presentación">
+  <div class="lv-stage">
+    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/poster.jpg" aria-hidden="true"></video>
+    <div class="shade"></div>
+    <div class="logo-wrap"><p class="cap" aria-hidden="true">TRIPS</p></div>
+    <p class="hint" aria-hidden="true"><span class="dot"></span> <span data-i="lvHint2">Scrolleá para abrir</span></p>
+    <p class="vstatus" role="status" hidden></p>
+    <button class="vbtn" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Pausar video</span></button>
+    <div class="copy">
+      <p class="lbl" data-i="lvK">Experiencia 2027</p>
+      <h1 class="d" data-i="lvB1">Londres <span class="nw"><span>→</span> Ibiza</span></h1>
+      <p data-i="lvB2">Dos destinos, una misma energía. Nosotros nos ocupamos de la organización; vos, de vivir la experiencia.</p>
+      <div class="btns"><a class="btn cta" href="#reserva" data-i="heroCta">Reservar mi lugar</a><a class="btn ghost" href="#viaje" data-i="heroCta2">Ver el viaje</a></div>
+    </div>
+  </div>
+</section>
+<!--@scripts-->
+<script>
+{
+  const root = document.querySelector('.lv-intro');
+  const copy = root.querySelector('.copy'), shade = root.querySelector('.shade'), hint = root.querySelector('.hint'), cap = root.querySelector('.cap');
+  LogoIntro({
+    root,
+    render(p, c, reduced) {
+      c.split(0);
+      if (reduced) { c.zoom(1); return; }
+      const g = c.g;
+      // 1) el logo (con la fiesta adentro) crece desde la costura central
+      const grow = c.ease.inOut(c.seg(p, 0, .45));
+      const s = c.lerp(1, 1.7, grow);
+      c.zoom(s, g.split, g.H / 2);
+      // 2) las dos mitades se abren como puertas y dejan la fiesta a pantalla completa
+      const open = c.ease.inOut(c.seg(p, .22, .8));
+      c.split(open * (c.vw / 2 + 40) / (c.k * s));
+      c.video.style.transform = `scale(${c.lerp(1.25, 1, c.ease.out(c.seg(p, 0, .85)))})`;
+      hint.style.opacity = cap.style.opacity = 1 - c.seg(p, 0, .12);
+      // 3) el destino aparece en el centro
+      shade.style.opacity = c.seg(p, .7, .9);
+      const q = c.ease.out(c.seg(p, .78, .97));
+      copy.style.opacity = q;
+      copy.style.transform = `scale(${c.lerp(.92, 1, q)})`;
+      copy.style.visibility = q > 0 ? 'visible' : 'hidden';
+    }
+  });
+}
+</script>

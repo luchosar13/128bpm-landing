@@ -1,0 +1,31 @@
+/* Intro "logo con video adentro" (bocetos A, B y C). La usan /1, /2 y /3.
+   Todo vive bajo .lv-intro para no chocar con la landing (que ya usa .intro y .stage).
+   Los colores y tipografías son los tokens de la landing (:root en index.html). */
+.lv-intro{position:relative;height:calc(100vh + var(--run,110vh));height:calc(100svh + var(--run,110svh))}
+.lv-intro .lv-stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--negro);isolation:isolate}
+.lv-intro .vid{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;z-index:0;transform-origin:50% 50%}
+.lv-intro .shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(4,17,6,.15),rgba(4,17,6,.75));opacity:0;pointer-events:none}
+.lv-intro .logo-wrap{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none}
+.lv-intro .logo-wrap svg.logo{display:block;height:auto;overflow:visible}
+.lv-intro .logo .dk{fill:var(--negro)}
+.lv-intro .logo .blk,.lv-intro .logo .sm{fill:var(--hielo)}
+.lv-intro .cap{position:absolute;left:0;right:0;top:calc(50% + min(26vw,150px));margin:0;text-align:center;font-family:var(--display);font-size:13px;letter-spacing:1.1em;padding-left:1.1em;color:var(--hielo);display:none}
+.lv-intro[data-logo="i"] .cap{display:block}
+.lv-intro .hint{position:absolute;z-index:3;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;margin:0;font-family:var(--display);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--hielo);opacity:.85;white-space:nowrap}
+.lv-intro .vbtn{position:absolute;z-index:5;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(244,245,245,.35);background:rgba(4,17,6,.6);color:var(--hielo);font:400 13px var(--text);cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.lv-intro .vbtn:hover{border-color:var(--cian)}
+.lv-intro .vbtn i{width:10px;height:12px;border-left:3px solid currentColor;border-right:3px solid currentColor}
+.lv-intro .vbtn[data-state=paused] i{border:0;border-left:10px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent;width:0;height:0}
+.lv-intro .copy{position:absolute;z-index:3}
+.lv-intro .vstatus{position:absolute;z-index:5;left:50%;top:56px;transform:translateX(-50%);max-width:min(90vw,520px);margin:0;background:var(--hielo);color:var(--negro);font:400 14px/1.4 var(--text);padding:10px 14px;border-radius:12px;text-align:center}
+@keyframes lv-dot{0%,100%{opacity:.35;transform:scale(.8)}10%{opacity:1;transform:scale(1.25)}}
+.lv-intro .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cian);box-shadow:0 0 12px var(--cian);animation:lv-dot var(--beat) ease-out infinite}
+@media(max-width:700px){.lv-intro .vbtn{top:56px;bottom:auto;min-height:40px}}
+
+/* Movimiento reducido: sin recorrido de scroll, logo quieto con el video detrás y el texto debajo */
+.rm .lv-intro{height:auto}
+.rm .lv-intro .lv-stage{position:relative;height:auto;min-height:100svh;display:grid;grid-template-rows:minmax(60svh,1fr) auto}
+.rm .lv-intro .logo-wrap{position:relative;grid-row:1}
+.rm .lv-intro .lv-stage .copy{position:relative;grid-row:2;inset:auto;opacity:1!important;transform:none!important;visibility:visible!important;padding:0 max(4vw,18px) 96px}
+.rm .lv-intro .hint{display:none}
+@media (prefers-reduced-motion:reduce){.lv-intro .dot{animation:none}}

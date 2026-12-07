@@ -333,11 +333,12 @@ html.js .rv.in{opacity:1;transform:none}
 <body>
 <a class="skip" href="#reserva" data-i="skip">Ir al formulario de reserva</a>
 
+<!--@intro: /1, /2 y /3 reemplazan este bloque por la intro del logo con video (ver intro-variantes/) -->
 <div class="intro" id="intro" aria-hidden="true">
   <img src="assets/logo.png" alt="" class="thump">
   <span class="c"><span id="introCount">000</span> BPM</span>
 </div>
-
+<!--@/intro-->
 <!-- NAV -->
 <header class="nav">
   <div class="wrap">
@@ -363,6 +364,7 @@ html.js .rv.in{opacity:1;transform:none}
 
 <main>
 <!-- PORTADA -->
+<!--@hero: en /1, /2 y /3 la portada es la intro, así que este bloque se quita -->
 <section id="top" class="hero">
   <div class="bg" id="heroBg" aria-hidden="true"></div>
   <div class="disk" aria-hidden="true">
@@ -385,6 +387,7 @@ html.js .rv.in{opacity:1;transform:none}
     </div>
   </div>
 </section>
+<!--@/hero-->
 
 <!-- 128 BPM -->
 <section class="bpm grid-bg" aria-labelledby="bpmT">
@@ -652,6 +655,10 @@ const TOURS={
 
 /* ---------- Textos en inglés (el español vive en el HTML) ---------- */
 const EN={
+/* intros de /1, /2 y /3 (intro-variantes/) */
+lvHint1:'Scroll to enter',lvHint2:'Scroll to open',lvHint3:'Scroll',lvK:'Experience 2027',lvA1:'Experience 2027 · London → Ibiza',
+lvB1:'London <span class="nw"><span>→</span> Ibiza</span>',lvB2:'Two destinations, one energy. We take care of the planning; you take care of living the experience.',
+lvC1:'London → Ibiza',lvC2:'A trip that joins two completely different destinations, connected by their culture, their energy and their musical history.',
 skip:'Skip to the booking form',n1:'About us',n2:'The trip',n3:'Packages',n4:'Tours',n5:'FAQ',n6:'How it works',n7:'Booking',n8:'How you pay',n9:'My account',menu:'Menu',navCta:'Book',
 kicker:'.Experience 2027',h1:'.London<br><span class="outline">→ Ibiza</span>',
 heroP:'A trip that joins two completely different destinations, connected by their <em>culture</em>, their <em>energy</em> and their <em>musical history</em>. We take care of the planning; you take care of <strong>living the experience</strong>.',
@@ -705,7 +712,7 @@ en:{pend:'Photo or video pending',gal:'Gallery',prev:'Previous',next:'Next',play
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- Disco radial (recurso gráfico del brandbook) ---------- */
-{
+if($('#disk')){
   const s=$('#disk'); const rings=Array.from({length:22},(_,i)=>34+i*7.6);
   const spikes=Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2+.2, r1=60+(i%3)*10, r2=150+(i%4)*12, r3=r2+18+(i%2)*14, k=.18*(i%2?1:-1);
     const p=(r,aa)=>`${(Math.cos(aa)*r).toFixed(1)},${(Math.sin(aa)*r*.92).toFixed(1)}`;
@@ -811,7 +818,7 @@ $$('.rv').forEach(el=>io.observe(el)); io.observe($('#bpmNum'));
 
 if(!RM){
   const hb=$('#heroBg'), phs=$$('[data-par]'); let tick=false;
-  const par=()=>{tick=false; const y=scrollY; if(y<innerHeight*1.2) hb.style.transform=`translate3d(0,${y*.25}px,0)`;
+  const par=()=>{tick=false; const y=scrollY; if(hb&&y<innerHeight*1.2) hb.style.transform=`translate3d(0,${y*.25}px,0)`;
     phs.forEach(p=>{const r=p.parentElement.getBoundingClientRect(); if(r.bottom<0||r.top>innerHeight)return; p.style.transform=`translate3d(0,${(r.top-innerHeight/2)*-(+p.dataset.par)}px,0)`;});};
   addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(par);}},{passive:true}); par();
 }
@@ -819,7 +826,8 @@ if(!RM){
 /* ---------- Intro: cuenta hasta 128 y se abre ---------- */
 {
   const intro=$('#intro');
-  if(RM){intro.remove();}
+  if(!intro){}
+  else if(RM){intro.remove();}
   else{const c=$('#introCount'),t0=performance.now(),dur=1100;
     const f=t=>{const k=Math.min(1,(t-t0)/dur); c.textContent=String(Math.round(128*(1-(1-k)**2))).padStart(3,'0'); if(k<1)requestAnimationFrame(f); else setTimeout(()=>{intro.classList.add('out'); setTimeout(()=>intro.remove(),700);},250);};
     requestAnimationFrame(f);

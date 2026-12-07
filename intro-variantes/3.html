@@ -1,0 +1,65 @@
+<!-- Variante /3 · boceto C "Tarjeta": el logo crece, las letras se disuelven y el video queda como una tarjeta redondeada. -->
+<!--@head-->
+<style>
+.lv-intro{--run:110svh;--m:clamp(10px,1.2vw,16px)}
+.lv-intro .vid,.lv-intro .shade{will-change:clip-path}
+.lv-intro .shade{background:linear-gradient(180deg,rgba(4,17,6,0) 35%,rgba(4,17,6,.82))}
+.lv-intro .copy{left:calc(var(--m) * 2);right:calc(var(--m) * 2);bottom:calc(var(--m) * 2);padding:clamp(18px,3vw,44px);opacity:0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 40px}
+.lv-intro .copy h1{font-size:clamp(30px,5.2vw,76px);line-height:1;max-width:12ch;text-wrap:balance;margin:12px 0 0}
+.lv-intro .copy .side{max-width:380px}
+.lv-intro .copy .side p{margin:0 0 20px}
+.lv-intro .pill{display:inline-flex;align-items:center;gap:10px;font-family:var(--display);font-size:11px;letter-spacing:.18em;text-transform:uppercase;background:rgba(4,17,6,.55);border:1px solid rgba(15,246,255,.4);padding:8px 14px;border-radius:999px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+</style>
+<!--@body-->
+<section class="lv-intro" id="top" aria-label="Presentación">
+  <div class="lv-stage">
+    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/poster.jpg" aria-hidden="true"></video>
+    <div class="shade"></div>
+    <div class="logo-wrap"><p class="cap" aria-hidden="true">TRIPS</p></div>
+    <p class="hint" aria-hidden="true"><span class="dot"></span> <span data-i="lvHint3">Scrolleá</span></p>
+    <p class="vstatus" role="status" hidden></p>
+    <button class="vbtn" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Pausar video</span></button>
+    <div class="copy">
+      <div><span class="pill"><span class="dot"></span> <span data-i="lvK">Experiencia 2027</span></span>
+        <h1 class="d" data-i="lvC1">Londres → Ibiza</h1></div>
+      <div class="side"><p data-i="lvC2">Un viaje que une dos destinos completamente distintos, conectados por su cultura, su energía y su historia musical.</p>
+        <a class="btn cta" href="#reserva" data-i="heroCta">Reservar mi lugar</a></div>
+    </div>
+  </div>
+</section>
+<!--@scripts-->
+<script>
+{
+  const root = document.querySelector('.lv-intro');
+  const copy = root.querySelector('.copy'), shade = root.querySelector('.shade'), hint = root.querySelector('.hint'), cap = root.querySelector('.cap');
+  LogoIntro({
+    root,
+    render(p, c, reduced) {
+      const g = c.g;
+      if (reduced) { c.zoom(1); c.video.style.clipPath = shade.style.clipPath = 'none'; return; }
+      // 1) el logo con la fiesta adentro crece
+      const grow = c.ease.inOut(c.seg(p, 0, .5));
+      const s = c.lerp(1, 2.2, grow);
+      c.zoom(s);
+      c.video.style.transform = `scale(${c.lerp(1.2, 1, grow)})`;
+      // 2) el recuadro del logo se vuelve una tarjeta que ocupa la pantalla, y las letras se disuelven
+      const m = Math.max(10, Math.min(16, c.vw * .012));
+      const bw = g.W * c.k * s, bh = g.H * c.k * s;
+      const lx = Math.max(m, (c.vw - bw) / 2), ty = Math.max(m, (c.vh - bh) / 2);
+      const u = c.ease.inOut(c.seg(p, .3, .78));
+      const L = c.lerp(lx, m, u), T = c.lerp(ty, m, u);
+      const R = c.lerp(0, Math.max(20, Math.min(32, c.vw * .024)), c.seg(p, .3, .5));
+      const clip = `inset(${T}px ${L}px ${T}px ${L}px round ${R}px)`;
+      c.video.style.clipPath = shade.style.clipPath = clip;
+      c.svg.style.opacity = 1 - c.seg(p, .34, .62);
+      hint.style.opacity = cap.style.opacity = 1 - c.seg(p, 0, .12);
+      // 3) contenido de la tarjeta
+      shade.style.opacity = c.seg(p, .62, .85);
+      const q = c.ease.out(c.seg(p, .74, .96));
+      copy.style.opacity = q;
+      copy.style.transform = `translateY(${(1 - q) * 28}px)`;
+      copy.style.visibility = q > 0 ? 'visible' : 'hidden';
+    }
+  });
+}
+</script>

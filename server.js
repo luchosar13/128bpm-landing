@@ -31,6 +31,7 @@ import {
 } from "./domain.js";
 import { sendDueReminders } from "./reminders.js";
 import { registerAdmin } from "./admin.js";
+import { VARIANTES, renderVariante } from "./variantes.js";
 
 const { MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, PORT = "3000" } = process.env;
 // En Render, si no se define PUBLIC_BASE_URL, se usa la URL .onrender.com del servicio.
@@ -305,6 +306,15 @@ async function reconcile() {
 const app = express();
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "20kb" }));
+// /1, /2 y /3: la landing con la intro del logo con video de los bocetos A, B y C (ver variantes.js)
+app.get(VARIANTES.map((n) => `/${n}`), async (req, res, next) => {
+  if (req.path.endsWith("/")) return res.redirect(301, req.path.slice(0, -1));
+  try {
+    res.type("html").set("Cache-Control", "no-cache").send(await renderVariante(req.path.slice(1)));
+  } catch (err) {
+    next(err);
+  }
+});
 app.use(express.static(fileURLToPath(new URL("./public", import.meta.url)), { extensions: ["html"] }));
 
 const ip = (req) => req.ip ?? "?";

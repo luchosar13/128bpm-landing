@@ -9,6 +9,7 @@ El viaje se cotiza en **dólares** y se paga de una de dos formas:
 
 - `server.js` y los módulos de la raíz: servidor Express (API, webhook de Mercado Pago, panel, recordatorios). Base SQLite local en `data/` (no se sube al repo) o en Turso.
 - `public/`: lo que ve el navegador. `index.html` es la landing (diseño ES/EN, animación a 128 BPM) y `app.js` le carga los paquetes, la cotización y el formulario de reserva desde la API. `cuenta`, `pagar`, `resultado` y `panel` son las páginas internas.
+- `/1`, `/2` y `/3`: la misma landing (reservas, pagos, cuenta y panel incluidos) pero arrancando con la intro del logo con el video adentro, en las tres versiones de los bocetos (A Inmersión, B Apertura, C Tarjeta). No son archivos: `variantes.js` las arma desde `public/index.html`, reemplaza la animación de entrada y la portada (los bloques marcados `<!--@intro-->` y `<!--@hero-->`) por la intro de `intro-variantes/N.html`. El motor de la intro, el video y sus estilos están en `public/intro/`. Cualquier cambio en `index.html` aparece también en las tres.
 - **Render** (`render.yaml`): el sitio completo (servidor, API, panel), con la base en Turso. Ver "Deploy en Render".
 - Decisiones de producto: `docs/adr/`.
 
