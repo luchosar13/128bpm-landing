@@ -1,0 +1,15 @@
+{
+  "name": "landing-checkout-pro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Landing con Mercado Pago Checkout Pro (Orders API): transferencia, débito y crédito en cuotas",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "dev": "node --watch --env-file-if-exists=.env server.js",
+    "admin": "node --env-file-if-exists=.env scripts/admin.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}

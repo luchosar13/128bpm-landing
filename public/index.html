@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>128BPM Trips — Londres / Ibiza</title>
-<meta name="description" content="128BPM Trips: un viaje de música electrónica de Londres a Ibiza. Reservá tu lugar y pagá en cuotas.">
+<meta name="description" content="128BPM Trips: un viaje de música electrónica de Londres a Ibiza. Precio en dólares, cuotas sin interés o tarjeta de crédito en cuotas, y pago en pesos al dólar BNA del día.">
+<link rel="icon" href="/assets/isotipo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
@@ -49,6 +50,15 @@ h2.d{margin:0;font-size:clamp(34px,5.6vw,80px);line-height:1;text-wrap:balance}
 .cta:hover{background:var(--hielo);color:var(--negro)}
 .ghost{background:transparent;color:var(--hielo);border-color:rgba(244,245,245,.5)}
 .ghost:hover{border-color:var(--cian);color:var(--cian)}
+/* Alias que usa app.js (catálogo y reserva reales) */
+.btn-primary{background:var(--cian);color:var(--negro)}
+.btn-primary:hover{background:var(--hielo);color:var(--negro)}
+.btn-ghost{background:transparent;color:var(--hielo);border-color:rgba(244,245,245,.5)}
+.btn-ghost:hover{border-color:var(--cian);color:var(--cian)}
+.btn[disabled],.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed;pointer-events:none}
+.muted{color:rgba(244,245,245,.7)}
+.small{font-size:14px}
+.tabular{font-variant-numeric:tabular-nums}
 .note{font-size:13px;opacity:.7;font-style:italic}
 
 /* ===== El pulso: todo late a var(--beat) ===== */
@@ -86,7 +96,7 @@ header.nav{position:sticky;top:0;z-index:20;background:rgba(4,17,6,.82);backdrop
 .lang button{cursor:pointer;border:0;border-radius:999px;min-width:44px;min-height:38px;font-family:var(--display);font-size:11px;letter-spacing:.12em;background:transparent;color:var(--hielo)}
 .lang button[aria-pressed=true]{background:var(--hielo);color:var(--negro)}
 .menu-btn{display:none;background:transparent;border:1px solid rgba(244,245,245,.4);color:var(--hielo);border-radius:999px;min-height:44px;padding:0 16px;font-family:var(--display);font-size:11px;letter-spacing:.14em;cursor:pointer}
-@media(max-width:1180px){
+@media(max-width:1280px){
   .menu-btn{display:inline-flex;align-items:center}
   .nav .links{display:none;position:absolute;left:0;right:0;top:100%;background:rgba(4,17,6,.97);border-bottom:1px solid rgba(15,246,255,.15);flex-direction:column;align-items:flex-start;padding:16px max(4vw,18px) 24px;gap:4px}
   .nav .links.open{display:flex}
@@ -188,10 +198,27 @@ dl.facts dd{margin:4px 0 0;font-size:17px}
 .deps .meter i{display:block;height:100%;background:var(--cian);width:0;transition:width 1.2s cubic-bezier(.2,.8,.3,1)}
 .deps li.out{opacity:.5}
 .deps li.out .left{color:var(--hielo)}
-.pack .price{font-size:15px}
-.pack .price b{font-weight:500;font-size:20px}
+.pack.featured{border-color:var(--cian)}
+.pack ul.inc{margin:0;padding-left:18px;font-size:15px;opacity:.8;display:flex;flex-direction:column;gap:4px}
+.badge{align-self:flex-start;font-family:var(--display);font-size:10px;letter-spacing:.14em;color:var(--negro);background:var(--cian);padding:3px 10px;border-radius:999px}
+.pack .price{display:flex;flex-direction:column;gap:2px}
+.pack .price b{font-family:var(--display);font-weight:400;font-size:26px}
+.pack .price span{font-size:14px;opacity:.7}
 .pack .btn{align-self:flex-start;margin-top:auto}
-.pack.soldout .btn{pointer-events:none;opacity:.45}
+
+/* Cómo pagás */
+.pay-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(28px,5vw,64px);align-items:start}
+@media(max-width:900px){.pay-grid{grid-template-columns:minmax(0,1fr)}}
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:22px}
+.points li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px}
+.points .n{font-family:var(--display);font-size:32px;line-height:1;color:transparent;-webkit-text-stroke:1px var(--cian)}
+.points h3{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:15px;letter-spacing:.04em;text-transform:uppercase;line-height:1.35}
+.points p{margin:0;opacity:.85}
+.ratebox{border-radius:24px;padding:28px;background:rgba(4,17,6,.6);border:1px solid rgba(15,246,255,.3);display:flex;flex-direction:column;gap:14px}
+.ratebox .big{font-family:var(--display);font-size:clamp(28px,4vw,42px)}
+.example{display:flex;flex-direction:column;font-size:15px}
+.example div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid rgba(244,245,245,.14)}
+.example div:first-child{border-top:0}
 
 /* Tours */
 .ttabs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:24px}
@@ -226,8 +253,8 @@ dl.facts dd{margin:4px 0 0;font-size:17px}
 .reserva::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(55% 60% at 85% 85%,rgba(15,246,255,.55),rgba(2,163,159,.25) 45%,transparent 75%),radial-gradient(50% 50% at 10% 10%,rgba(0,105,114,.6),transparent 70%),var(--negro)}
 .reserva .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(40px,6vw,80px);align-items:start}
 @media(max-width:900px){.reserva .wrap{grid-template-columns:minmax(0,1fr)}}
-.reserva .intro-r{display:flex;flex-direction:column;gap:20px;position:sticky;top:110px}
-@media(max-width:900px){.reserva .intro-r{position:static}}
+.reserva .intro-r{display:flex;flex-direction:column;gap:20px;align-self:stretch}
+@media(min-width:901px) and (min-height:820px){.reserva .summary{position:sticky;top:96px}}
 .reserva h2.d{font-size:clamp(34px,4.6vw,66px)}
 .reserva .intro-r p{margin:0;font-size:19px;max-width:460px}
 .reserva .live{display:flex;align-items:center;gap:12px;font-size:14px;letter-spacing:.04em}
@@ -236,9 +263,11 @@ form{display:flex;flex-direction:column;gap:20px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media(max-width:560px){.two{grid-template-columns:minmax(0,1fr)}}
 .f{display:flex;flex-direction:column;gap:8px}
-.f label{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--cian)}
-.f label small{text-transform:none;letter-spacing:0;color:var(--hielo);opacity:.6;font-size:12px}
-.f input:not([type=checkbox]),.f select{background:var(--negro);border:1px solid rgba(244,245,245,.35);border-radius:12px;padding:12px 16px;font:300 16px var(--text);color:var(--hielo);min-height:50px;width:100%}
+.f>label,.f legend{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--cian);padding:0}
+.f label small,.f legend small{text-transform:none;letter-spacing:0;color:var(--hielo);opacity:.6;font-size:12px}
+fieldset.f{border:0;margin:0;padding:0}
+.f legend{margin-bottom:8px}
+.f input:not([type=checkbox]):not([type=radio]),.f select{background:var(--negro);border:1px solid rgba(244,245,245,.35);border-radius:12px;padding:12px 16px;font:300 16px var(--text);color:var(--hielo);min-height:50px;width:100%}
 .f select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--cian) 50%),linear-gradient(135deg,var(--cian) 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:44px}
 .f select:disabled{opacity:.5}
 .f input::placeholder{color:rgba(244,245,245,.4)}
@@ -249,13 +278,30 @@ form{display:flex;flex-direction:column;gap:20px}
 .chk input{width:20px;height:20px;margin:0;accent-color:var(--cian);flex:none}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .submit{min-height:56px;font-size:13px;border:0;width:100%}
-.ok{display:flex;flex-direction:column;gap:18px;align-items:flex-start}
-.ok img{height:42px;width:auto}
-.ok h3{margin:0;font-size:26px}
-.ok p{margin:0;font-size:17px}
-.ok dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;font-size:15px}
-.ok dt{color:var(--cian)}
-.ok dd{margin:0}
+.alert{padding:12px 16px;border-radius:12px;border:1px solid #ff8a8a;color:#ffb0b0;font-size:15px}
+.alert:empty{display:none}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.plan-opt{position:relative}
+.plan-opt.wide{grid-column:1/-1}
+.plan-opt.wide span{text-align:left;padding:12px 14px}
+.plan-opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.plan-opt span{display:flex;flex-direction:column;gap:2px;text-align:center;padding:12px 6px;border-radius:12px;border:1px solid rgba(244,245,245,.35);font-size:13px;line-height:1.3}
+.plan-opt b{font-weight:500;font-size:14px}
+.plan-opt small{opacity:.7;font-size:12px}
+.plan-opt input:checked+span{border-color:var(--cian);background:rgba(15,246,255,.12)}
+.plan-opt input:focus-visible+span{outline:2px solid var(--cian);outline-offset:2px}
+.plan-opt input:disabled+span{opacity:.35}
+.summary{display:flex;flex-direction:column;gap:16px}
+.summary h3{margin:0;font-size:18px}
+.sum-rows{display:flex;flex-direction:column;font-size:15px}
+.sum-rows div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(244,245,245,.14)}
+.sum-rows div:first-child{border-top:0}
+.today{border-radius:16px;padding:16px;background:rgba(5,71,78,.6);display:flex;flex-direction:column;gap:4px}
+.today b{font-family:var(--display);font-weight:400;font-size:26px;color:var(--cian)}
+.sched{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px;max-height:220px;overflow:auto}
+.sched li{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;border-radius:8px;background:rgba(244,245,245,.05)}
+.sched li:first-child{background:rgba(15,246,255,.12)}
 
 /* Footer */
 footer{border-top:1px solid rgba(15,246,255,.15)}
@@ -300,9 +346,10 @@ html.js .rv.in{opacity:1;transform:none}
       <div class="links" id="links">
         <a class="l" href="#nosotros" data-i="n1">Nosotros</a>
         <a class="l" href="#viaje" data-i="n2">El viaje</a>
-        <a class="l" href="#como" data-i="n6">Cómo funciona</a>
+        <a class="l" href="#paquetes" data-i="n3">Paquetes</a>
         <a class="l" href="#tours" data-i="n4">Tours</a>
         <a class="l" href="#faq" data-i="n5">Preguntas</a>
+        <a class="l" href="/cuenta.html" data-i="n9">Mi cuenta</a>
       </div>
       <div class="lang" role="group" aria-label="Idioma / Language">
         <button type="button" data-lang="es" aria-pressed="true">ES</button>
@@ -414,29 +461,64 @@ html.js .rv.in{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 03 CÓMO FUNCIONA -->
-<section id="como" class="teal band">
+<!-- 03 PAQUETES (vienen de /api/catalog, ver app.js) -->
+<section id="paquetes" class="band">
   <div class="wrap">
     <div class="head rv">
-      <div><span class="num">.03</span><h2 class="d" data-i="t3">.Cómo funciona</h2></div>
-      <p data-i="c0">Nos ocupamos de la <strong>organización</strong> y te damos el <strong>respaldo</strong> necesario para que te concentres en lo importante: <em>disfrutar</em> y <em>descubrir</em>.</p>
+      <div><span class="num">.03</span><h2 class="d" data-i="t4">.Paquetes y salidas</h2></div>
+      <p data-i="pk0">Cada salida tiene cupo limitado. El precio es en dólares y no cambia según el plan de cuotas que elijas.</p>
+    </div>
+    <div class="packs" id="packs"><p class="muted" data-i="pkLoad">Cargando paquetes…</p></div>
+  </div>
+</section>
+
+<!-- 04 CÓMO PAGÁS -->
+<section id="cuotas" class="teal band">
+  <div class="wrap">
+    <div class="head rv">
+      <div><span class="num">.04</span><h2 class="d" data-i="t8">.Cómo pagás</h2></div>
+      <p data-i="cu0">Cuotas propias de 128BPM: sin interés y sin recargos. Si querés más cuotas, podés pagar el total con tu tarjeta de crédito en cuotas.</p>
+    </div>
+    <div class="pay-grid">
+      <ol class="points rv">
+        <li><span class="n" aria-hidden="true">01</span><div><h3 data-i="p1t">El precio queda fijo en dólares</h3><p data-i="p1">Elegís pago único o cuotas mensuales iguales en USD, según cuánto falte para tu salida. Lo que debés en dólares no cambia nunca.</p></div></li>
+        <li><span class="n" aria-hidden="true">02</span><div><h3 data-i="p2t">Cada cuota se paga en pesos al BNA del día</h3><p data-i="p2">Al momento de pagar convertimos la cuota con el dólar oficial del Banco Nación, cotización vendedor. Ves el monto exacto antes de pagar.</p></div></li>
+        <li><span class="n" aria-hidden="true">03</span><div><h3 data-i="p3t">Con Mercado Pago</h3><p data-i="p3">Cada cuota propia se paga en 1 pago: débito, crédito, dinero en cuenta o transferencia, sin intereses. Si preferís más cuotas, pagás el total al reservar con tarjeta de crédito en las cuotas que ofrezca tu tarjeta; ese interés lo cobra la tarjeta.</p></div></li>
+        <li><span class="n" aria-hidden="true">04</span><div><h3 data-i="p4t">O en nuestro local</h3><p data-i="p4">También podés pagar cualquier cuota en efectivo, en dólares o en pesos. Se carga en tu cuenta igual que un pago online.</p></div></li>
+      </ol>
+      <aside class="ratebox rv" aria-live="polite">
+        <span class="lbl" data-i="rateL">Dólar BNA vendedor hoy</span>
+        <span class="big tabular" id="rate">—</span>
+        <span class="muted small" id="rate-meta">Consultando cotización…</span>
+        <div class="example tabular" id="example"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 05 CÓMO FUNCIONA -->
+<section id="como" class="band grid-bg">
+  <div class="wrap">
+    <div class="head rv">
+      <div><span class="num">.05</span><h2 class="d" data-i="t3">.Cómo funciona</h2></div>
+      <p data-i="c0">Nos ocupamos de la <strong>organización</strong> y te damos el <strong>respaldo</strong> necesario para que te concentres en lo importante: <em>disfrutar</em> y <em>descubrir</em>. Tu lugar queda confirmado apenas pagás la primera cuota.</p>
     </div>
     <ol class="steps">
-      <li class="rv"><h3 data-i="s1t">Reservás tu lugar</h3><p data-i="s1">Completás el formulario al final de esta página con el paquete, la fecha de salida y el plan de cuotas que necesitás.</p></li>
-      <li class="rv"><h3 data-i="s2t">Creás tu cuenta</h3><p data-i="s2">Te llega un email para crear tu perfil con una contraseña o con tu cuenta de Google.</p></li>
-      <li class="rv"><h3 data-i="s3t">Armamos tu plan</h3><p data-i="s3">Te escribimos por WhatsApp, acordamos el paquete y las cuotas, y confirmamos tu plan.</p></li>
-      <li class="rv"><h3 data-i="s4t">Pagás online</h3><p data-i="s4">Desde tu perfil pagás cada cuota con Mercado Pago. Podés adelantar cuotas o cancelar el saldo cuando quieras.</p></li>
-      <li class="rv"><h3 data-i="s5t">Viajás</h3><p data-i="s5">Con el plan completo, tu reserva queda confirmada. Lo único que queda es subirle el volumen.</p></li>
+      <li class="rv"><h3 data-i="s1t">Elegís tu viaje</h3><p data-i="s1">Paquete, fecha de salida y plan de cuotas en el formulario al final de esta página.</p></li>
+      <li class="rv"><h3 data-i="s2t">Pagás la cuota 1</h3><p data-i="s2">En Mercado Pago, en pesos al dólar BNA del momento. Retenemos tu lugar mientras pagás.</p></li>
+      <li class="rv"><h3 data-i="s3t">Creás tu contraseña</h3><p data-i="s3">Con el pago aprobado se crea tu cuenta. Definís tu contraseña ahí mismo o desde el email.</p></li>
+      <li class="rv"><h3 data-i="s4t">Seguís desde tu cuenta</h3><p data-i="s4">Ves tu paquete, tus cuotas y lo que pagaste. Pagás las próximas online o en el local.</p></li>
+      <li class="rv"><h3 data-i="s5t">Viajás</h3><p data-i="s5">Con el plan completo 30 días antes de la salida, solo queda subirle el volumen.</p></li>
     </ol>
     <p class="claim rv" data-i="claim">Vivir la experiencia <span class="hl">con total libertad.</span></p>
   </div>
 </section>
 
-<!-- 04 TOURS -->
+<!-- 06 TOURS -->
 <section id="tours" class="band" style="padding-top:0">
   <div class="wrap">
     <div class="head rv">
-      <div><span class="num">.04</span><h2 class="d" data-i="t5">.Tours</h2></div>
+      <div><span class="num">.06</span><h2 class="d" data-i="t5">.Tours</h2></div>
       <p data-i="tp">Un adelanto de lo que vas a vivir en cada destino, en fotos y videos.</p>
     </div>
     <div class="ttabs" role="tablist" aria-label="Destinos" id="ttabs">
@@ -460,60 +542,70 @@ html.js .rv.in{opacity:1;transform:none}
 <section id="faq" class="band teal">
   <div class="wrap">
     <div class="head rv">
-      <div><span class="num">.05</span><h2 class="d" data-i="t6">.Preguntas frecuentes</h2></div>
+      <div><span class="num">.07</span><h2 class="d" data-i="t6">.Preguntas frecuentes</h2></div>
     </div>
     <div class="faq rv" id="faqList">
-      <details><summary data-i="q1">¿Qué incluye el paquete?</summary><p data-i="a1">Cada paquete detalla lo que incluye: alojamiento, traslados, vuelo entre Londres e Ibiza y entradas seleccionadas, según corresponda. Antes de confirmar tu plan lo repasamos juntos por WhatsApp.</p></details>
-      <details><summary data-i="q2">¿Cómo pago las cuotas?</summary><p data-i="a2">Desde tu perfil, con Mercado Pago: tarjeta de débito, crédito, dinero en cuenta u otros medios que habilite. Cada cuota se marca como pagada apenas Mercado Pago confirma el pago, y te llega el comprobante por email.</p></details>
-      <details><summary data-i="q3">¿Puedo adelantar cuotas o pagar todo junto?</summary><p data-i="a3">Sí. Podés adelantar cuotas o pagar el saldo total en cualquier momento desde tu perfil.</p></details>
-      <details><summary data-i="q4">¿Qué pasa después de reservar?</summary><p data-i="a4">Te llega un email para crear tu cuenta y ver tu reserva en estado pendiente. El equipo te escribe por WhatsApp para acordar el paquete y el plan de cuotas.</p></details>
+      <details><summary data-i="q1">¿Qué incluye el paquete?</summary><p data-i="a1">Cada paquete detalla lo que incluye: alojamiento, traslados, vuelo entre Londres e Ibiza y entradas seleccionadas, según corresponda. Lo ves en la sección Paquetes, más arriba.</p></details>
+      <details><summary data-i="q7">¿Por qué el monto en pesos cambia entre cuotas?</summary><p data-i="a7">Porque el viaje se paga en dólares. Cada cuota vale lo mismo en USD y se convierte a pesos con el dólar BNA vendedor del momento en que la pagás. El monto en pesos que ves al pagar vale 30 minutos.</p></details>
+      <details><summary data-i="q8">¿Puedo usar mi tarjeta de crédito?</summary><p data-i="a8">Sí. Para cada cuota propia, en 1 pago y sin interés. O, al reservar, podés pagar el total con tu tarjeta de crédito en las cuotas que te ofrezca Mercado Pago para tu tarjeta. En ese caso el interés lo cobra la tarjeta y lo ves antes de confirmar el pago. Es la opción para quien quiere más cuotas de las que llegan a tiempo antes de la salida.</p></details>
+      <details><summary data-i="q9">Si pago con tarjeta en cuotas, ¿qué cotización se usa?</summary><p data-i="a9">El dólar BNA vendedor del momento en que pagás. El total en pesos queda fijo y después pagás las cuotas a tu tarjeta en pesos.</p></details>
+      <details><summary data-i="q10">¿Cuándo tengo que terminar de pagar?</summary><p data-i="a10">Las cuotas propias, 30 días antes de la fecha de salida. Por eso, en salidas cercanas algunos planes no están disponibles. Si querés más cuotas, podés pagar el total con tarjeta de crédito en cuotas.</p></details>
+      <details><summary data-i="q4">¿Qué pasa después de pagar la primera cuota?</summary><p data-i="a4">Tu reserva queda confirmada y se crea tu cuenta. Te llega un email con el comprobante y un enlace para definir tu contraseña. El equipo te escribe por WhatsApp para darte la bienvenida.</p></details>
+      <details><summary data-i="q11">¿Puedo pagar en el local?</summary><p data-i="a11">Sí, cualquier cuota en efectivo, en dólares o en pesos al dólar del día. El equipo lo registra y lo ves en tu cuenta.</p></details>
       <details><summary data-i="q5">¿Puedo cancelar?</summary><p data-i="a5">Sí, según la Política de Cancelación. Además, tenés el Botón de arrepentimiento al pie de la página para revocar la compra dentro del plazo legal.</p></details>
       <details><summary data-i="q6">¿Puedo viajar solo o sola?</summary><p data-i="a6">Claro. Muchas personas viajan solas y se suman al grupo. La experiencia está pensada para compartirla.</p></details>
     </div>
   </div>
 </section>
 
-<!-- 07 RESERVA -->
+<!-- 08 RESERVA (envía a /api/reservas, ver app.js) -->
 <section id="reserva" class="reserva band">
   <div class="wrap">
-    <div class="intro-r rv">
-      <span class="num">.06</span>
+    <div class="intro-r">
+      <span class="num">.08</span>
       <h2 class="d" data-i="t7">.Reservá tu lugar</h2>
-      <p data-i="r0">Completá tus datos, elegí paquete, fecha de salida y el plan de cuotas que te sirve. Te enviamos un email para crear tu cuenta y te escribimos por WhatsApp para confirmar todo.</p>
+      <p data-i="r0">Completá tus datos, elegí tu viaje y pagá la primera cuota. Tu lugar queda retenido mientras pagás.</p>
       <div class="live"><span class="dot" aria-hidden="true"></span><span data-i="live">Cupos limitados por salida</span></div>
+      <aside class="card summary" aria-live="polite" aria-labelledby="sum-title">
+        <span class="lbl" data-i="sumL">Resumen</span>
+        <h3 class="d" id="sum-title">Elegí tu viaje</h3>
+        <div class="sum-rows tabular" id="sum-rows"></div>
+        <div class="today" id="today" hidden>
+          <span class="small muted" id="today-label">Hoy pagás la cuota 1</span>
+          <b class="tabular" id="today-ars">—</b>
+          <span class="small muted tabular" id="today-usd"></span>
+        </div>
+        <ul class="sched tabular" id="sched" aria-label="Cuotas y vencimientos"></ul>
+      </aside>
     </div>
-    <div class="card rv">
+    <div class="card">
       <form id="form" novalidate>
-        <div class="err" id="sum" role="alert" tabindex="-1"></div>
+        <div class="alert" id="form-error" role="alert" tabindex="-1"></div>
         <div class="two">
           <div class="f"><label for="f-nombre" data-i="lN">Nombre</label><input id="f-nombre" name="nombre" autocomplete="given-name" required maxlength="60" aria-describedby="e-nombre"><span class="err" id="e-nombre"></span></div>
           <div class="f"><label for="f-apellido" data-i="lA">Apellido</label><input id="f-apellido" name="apellido" autocomplete="family-name" required maxlength="60" aria-describedby="e-apellido"><span class="err" id="e-apellido"></span></div>
         </div>
         <div class="two">
-          <div class="f"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="120" placeholder="vos@email.com" data-ph="phMail" aria-describedby="e-email"><span class="err" id="e-email"></span></div>
-          <div class="f"><label for="f-tel" data-i="lT">Teléfono <small>con código de país</small></label><input id="f-tel" name="telefono" type="tel" autocomplete="tel" required maxlength="25" placeholder="+54 9 11 1234 5678" aria-describedby="e-tel"><span class="err" id="e-tel"></span></div>
+          <div class="f"><label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" required maxlength="120" placeholder="vos@email.com" aria-describedby="e-email"><span class="err" id="e-email"></span></div>
+          <div class="f"><label for="f-telefono" data-i="lT">WhatsApp <small>con código de país</small></label><input id="f-telefono" name="telefono" type="tel" autocomplete="tel" required maxlength="25" placeholder="+54 9 11 1234 5678" aria-describedby="e-telefono"><span class="err" id="e-telefono"></span></div>
         </div>
-        <div class="f"><label for="f-paquete" data-i="lP">Paquete</label><select id="f-paquete" name="paquete" required aria-describedby="e-paquete"></select><span class="err" id="e-paquete"></span></div>
         <div class="two">
-          <div class="f"><label for="f-salida" data-i="lS">Fecha de salida</label><select id="f-salida" name="salida" required disabled aria-describedby="e-salida"></select><span class="err" id="e-salida"></span></div>
-          <div class="f"><label for="f-cuotas" data-i="lC">Plan de cuotas</label><select id="f-cuotas" name="cuotas" required aria-describedby="e-cuotas"></select><span class="err" id="e-cuotas"></span></div>
+          <div class="f"><label for="f-paquete" data-i="lP">Paquete</label><select id="f-paquete" name="paquete" required aria-describedby="e-paquete"></select><span class="err" id="e-paquete"></span></div>
+          <div class="f"><label for="f-salida" data-i="lS">Fecha de salida</label><select id="f-salida" name="salida" required aria-describedby="e-salida"></select><span class="err" id="e-salida"></span></div>
         </div>
+        <fieldset class="f">
+          <legend data-i="lC">Cómo pagás <small>cuotas en USD sin interés, o tarjeta en cuotas</small></legend>
+          <div class="plans" id="plans"></div>
+          <span class="err" id="e-cuotas"></span>
+        </fieldset>
         <div class="hp" aria-hidden="true"><label for="f-web">Web</label><input id="f-web" name="web" tabindex="-1" autocomplete="off"></div>
         <div class="f">
-          <label class="chk" style="color:var(--hielo);font-size:15px;letter-spacing:0;text-transform:none"><input type="checkbox" id="f-terms" name="terms" required aria-describedby="e-terms"><span data-i="lTerms">Acepto los <a href="#legales">Términos y Condiciones</a> y la <a href="#legales">Política de Privacidad</a>.</span></label>
+          <label class="chk" style="color:var(--hielo);font-size:15px;letter-spacing:0;text-transform:none"><input type="checkbox" id="f-terms" name="terms" required aria-describedby="e-terms"><span data-i="lTerms">Acepto los <a href="#legales">Términos y Condiciones</a>, la <a href="#legales">Política de Privacidad</a> y la <a href="#legales">Política de Cancelación</a>.</span></label>
           <span class="err" id="e-terms"></span>
         </div>
-        <button class="btn cta submit" type="submit" data-i="submit">Reservar</button>
-        <p class="note" style="margin:0" data-i="proto">Prototipo: este formulario valida los datos pero no envía nada.</p>
+        <button class="btn cta submit" type="submit" id="submit">Pagar la cuota 1 con Mercado Pago</button>
+        <p class="note" style="margin:0" data-i="mpNote">Vas al sitio seguro de Mercado Pago. Los datos de tu tarjeta no pasan por nuestros servidores.</p>
       </form>
-      <div class="ok" id="ok" hidden role="status" tabindex="-1">
-        <img src="assets/isotipo.png" alt="" class="thump">
-        <h3 class="d" data-i="okT">¡Reserva recibida!</h3>
-        <p id="okP"></p>
-        <dl id="okD"></dl>
-        <p class="note" data-i="okNote">Así se verá la confirmación. En el prototipo no se envió ningún dato ni email.</p>
-        <button class="btn ghost" type="button" id="again" data-i="again">Hacer otra reserva</button>
-      </div>
     </div>
   </div>
 </section>
@@ -525,7 +617,7 @@ html.js .rv.in{opacity:1;transform:none}
     <div class="top">
       <img src="assets/logo.png" alt="128BPM Trips" width="196" height="40">
       <div class="cols2">
-        <div><span class="lbl" data-i="fNav" style="font-size:11px">Navegar</span><a href="#nosotros" data-i="n1">Nosotros</a><a href="#viaje" data-i="n2">El viaje</a><a href="#como" data-i="n6">Cómo funciona</a><a href="#tours" data-i="n4">Tours</a><a href="#reserva" data-i="navCta">Reservar</a></div>
+        <div><span class="lbl" data-i="fNav" style="font-size:11px">Navegar</span><a href="#nosotros" data-i="n1">Nosotros</a><a href="#viaje" data-i="n2">El viaje</a><a href="#paquetes" data-i="n3">Paquetes</a><a href="#como" data-i="n6">Cómo funciona</a><a href="#tours" data-i="n4">Tours</a><a href="#reserva" data-i="navCta">Reservar</a><a href="/cuenta.html" data-i="n9">Mi cuenta</a></div>
         <div><span class="lbl" data-i="fCon" style="font-size:11px">Contacto</span><a href="#legales">Instagram · @[usuario]</a><a href="#legales">WhatsApp · [número]</a><a href="#legales">Email · [hola@dominio]</a></div>
         <div><span class="lbl" data-i="fLeg" style="font-size:11px">Legales</span><a href="#legales" data-i="lg1">Términos y Condiciones</a><a href="#legales" data-i="lg2">Política de Privacidad</a><a href="#legales" data-i="lg3">Política de Cancelación</a></div>
       </div>
@@ -547,19 +639,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BPM=128, BEAT=60000/BPM;
 let lang='es';
 
-/* ---------- Datos de ejemplo (en producción vienen del panel) ---------- */
-const PACKS=[
-  {id:'full',name:{es:'Londres → Ibiza',en:'London → Ibiza'},nights:{es:'10 noches · 5 + 5',en:'10 nights · 5 + 5'},
-   desc:{es:'El recorrido completo: Londres, vuelo a Ibiza, alojamiento, traslados y entradas seleccionadas.',en:'The full route: London, flight to Ibiza, accommodation, transfers and selected tickets.'},
-   deps:[{d:'2027-06-10',left:8,total:20},{d:'2027-07-08',left:14,total:20},{d:'2027-08-05',left:0,total:20}]},
-  {id:'ibiza',name:{es:'Solo Ibiza',en:'Ibiza only'},nights:{es:'6 noches',en:'6 nights'},
-   desc:{es:'La isla en temporada alta: open airs, atardeceres y las noches más largas del verano.',en:'The island in peak season: open airs, sunsets and the longest nights of summer.'},
-   deps:[{d:'2027-06-15',left:5,total:16},{d:'2027-07-13',left:11,total:16}]},
-  {id:'london',name:{es:'Solo Londres',en:'London only'},nights:{es:'5 noches',en:'5 nights'},
-   desc:{es:'Clubes, cultura y la historia de la escena electrónica europea.',en:'Clubs, culture and the history of the European electronic scene.'},
-   deps:[{d:'2027-06-10',left:0,total:12}]}
-];
-const PLANS={es:['Pago único','3 cuotas','6 cuotas','9 cuotas','Lo charlamos con el equipo'],en:['Single payment','3 instalments','6 instalments','9 instalments','Let’s talk it through']};
+/* ---------- Tours (fotos de cada destino) ---------- */
 const TOURS={
   lon:[{img:'assets/london-westminster.jpg',pos:'center 40%',t:{es:'Westminster y el Támesis',en:'Westminster and the Thames'}},
        {img:'assets/london-night.jpg',pos:'center 60%',t:{es:'Londres de noche',en:'London by night'}},
@@ -572,7 +652,7 @@ const TOURS={
 
 /* ---------- Textos en inglés (el español vive en el HTML) ---------- */
 const EN={
-skip:'Skip to the booking form',n1:'About us',n2:'The trip',n3:'Packages',n4:'Tours',n5:'FAQ',n6:'How it works',n7:'Booking',menu:'Menu',navCta:'Book',
+skip:'Skip to the booking form',n1:'About us',n2:'The trip',n3:'Packages',n4:'Tours',n5:'FAQ',n6:'How it works',n7:'Booking',n8:'How you pay',n9:'My account',menu:'Menu',navCta:'Book',
 kicker:'.Experience 2027',h1:'.London<br><span class="outline">→ Ibiza</span>',
 heroP:'A trip that joins two completely different destinations, connected by their <em>culture</em>, their <em>energy</em> and their <em>musical history</em>. We take care of the planning; you take care of <strong>living the experience</strong>.',
 heroCta:'Book my spot',myth:'There is a popular myth that 128BPM is the rate that synergizes most with your heart beats.',heroCta2:'See the trip',play:'Hear the pulse',
@@ -587,40 +667,42 @@ t2:'.The trip',v0:'<em>London / Ibiza</em> is an experience designed for people 
 e1:'Stage 01',lon:'London',v1:'The city where it all began for us: clubs, culture and the history of the European electronic scene.',
 fN:'Nights',fF:'Dates',fE:'Events',fA:'Stay',v1n:'5 nights',vF:'June to August 2027',v1e:'Selected clubs and parties',v1a:'Central hotel',
 pendI:'Ibiza photo pending',e2:'Stage 02',v2:'The island that means electronic music worldwide: sunsets, open airs and the longest nights of summer.',v2e:'Open airs and island clubs',v2a:'Hotel near the beach',
-t3:'.How it works',c0:'We handle the <strong>planning</strong> and give you the <strong>support</strong> you need so you can focus on what matters: <em>enjoying</em> and <em>discovering</em>.',
-s1t:'Book your spot',s1:'Fill in the form at the end of this page with the package, departure date and instalment plan you need.',
-s2t:'Create your account',s2:'You get an email to create your profile with a password or your Google account.',
-s3t:'We set up your plan',s3:'We message you on WhatsApp, agree on the package and instalments, and confirm your plan.',
-s4t:'Pay online',s4:'Pay each instalment from your profile with Mercado Pago. Pay ahead or settle the balance whenever you like.',
-s5t:'Travel',s5:'Once your plan is paid, your booking is complete. All that’s left is turning up the volume.',
+t3:'.How it works',c0:'We handle the <strong>planning</strong> and give you the <strong>support</strong> you need so you can focus on what matters: <em>enjoying</em> and <em>discovering</em>. Your spot is confirmed as soon as you pay the first instalment.',
+t4:'.Packages and departures',pk0:'Each departure has limited spots. The price is in US dollars and doesn’t change with the instalment plan you choose.',pkLoad:'Loading packages…',
+t8:'.How you pay',cu0:'128BPM’s own instalments: no interest and no surcharges. If you want more instalments, you can pay the total with your credit card in instalments.',
+p1t:'The price stays fixed in dollars',p1:'Choose a single payment or equal monthly instalments in USD, depending on how long until your departure. What you owe in dollars never changes.',
+p2t:'Each instalment is paid in pesos at the day’s BNA rate',p2:'When you pay, we convert the instalment at Banco Nación’s official dollar selling rate. You see the exact amount before paying.',
+p3t:'With Mercado Pago',p3:'Each of our instalments is paid in a single payment: debit, credit, account balance or transfer, with no interest. If you prefer more instalments, pay the total when booking with your credit card in the instalments your card offers; that interest is charged by the card.',
+p4t:'Or at our office',p4:'You can also pay any instalment in cash, in dollars or pesos. It shows up in your account just like an online payment.',
+rateL:'BNA dollar selling rate today',
+s1t:'Choose your trip',s1:'Package, departure date and instalment plan in the form at the end of this page.',
+s2t:'Pay instalment 1',s2:'On Mercado Pago, in pesos at the BNA dollar rate of the moment. We hold your spot while you pay.',
+s3t:'Set your password',s3:'Once the payment is approved, your account is created. Set your password right there or from the email.',
+s4t:'Follow it from your account',s4:'See your package, your instalments and what you’ve paid. Pay the next ones online or at our office.',
+s5t:'Travel',s5:'With the plan paid 30 days before departure, all that’s left is turning up the volume.',
 claim:'Live the experience <span class="hl">with total freedom.</span>',
 t5:'.Tours',tp:'A preview of what you’ll live in each destination, in photos and videos.',lonTab:'London',
-t6:'.FAQ',q1:'What does the package include?',a1:'Each package lists what it includes: accommodation, transfers, the London–Ibiza flight and selected tickets, as applicable. We go over it together on WhatsApp before confirming your plan.',
-q2:'How do I pay the instalments?',a2:'From your profile, with Mercado Pago: debit or credit card, account balance or any other method it enables. Each instalment is marked as paid as soon as Mercado Pago confirms it, and you get the receipt by email.',
-q3:'Can I pay ahead or pay it all at once?',a3:'Yes. You can pay instalments ahead or settle the full balance at any time from your profile.',
-q4:'What happens after I book?',a4:'You get an email to create your account and see your booking as pending. The team messages you on WhatsApp to agree on the package and instalment plan.',
+t6:'.FAQ',q1:'What does the package include?',a1:'Each package lists what it includes: accommodation, transfers, the London–Ibiza flight and selected tickets, as applicable. See it in the Packages section above.',
+q7:'Why does the peso amount change between instalments?',a7:'Because the trip is priced in dollars. Each instalment is worth the same in USD and is converted to pesos at the BNA selling rate at the moment you pay. The peso amount you see when paying is valid for 30 minutes.',
+q8:'Can I use my credit card?',a8:'Yes. For each of our instalments, in a single payment with no interest. Or, when booking, you can pay the total with your credit card in the instalments Mercado Pago offers for your card. In that case the interest is charged by the card and you see it before confirming. It’s the option for anyone who wants more instalments than fit before departure.',
+q9:'If I pay by card in instalments, which rate is used?',a9:'The BNA selling rate at the moment you pay. The peso total is fixed, and then you pay your card instalments in pesos.',
+q10:'When do I have to finish paying?',a10:'Our own instalments, 30 days before the departure date. That’s why some plans aren’t available for upcoming departures. If you want more instalments, you can pay the total by credit card in instalments.',
+q4:'What happens after I pay the first instalment?',a4:'Your booking is confirmed and your account is created. You get an email with the receipt and a link to set your password. The team messages you on WhatsApp to welcome you.',
+q11:'Can I pay at your office?',a11:'Yes, any instalment in cash, in dollars or in pesos at the day’s rate. The team records it and you see it in your account.',
 q5:'Can I cancel?',a5:'Yes, under the Cancellation Policy. You also have the withdrawal button at the bottom of the page to revoke the purchase within the legal period.',
 q6:'Can I travel on my own?',a6:'Of course. Many people travel alone and join the group. The experience is made to be shared.',
-t7:'.Book your spot',r0:'Fill in your details and choose your package, departure date and the instalment plan that suits you. We’ll email you to create your account and message you on WhatsApp to confirm everything.',
-live:'Limited spots per departure',lN:'First name',lA:'Last name',lT:'Phone <small>with country code</small>',lP:'Package',lS:'Departure date',lC:'Instalment plan',
-lTerms:'I accept the <a href="#legales">Terms and Conditions</a> and the <a href="#legales">Privacy Policy</a>.',submit:'Book',
-proto:'Prototype: this form validates your details but sends nothing.',okT:'Booking received!',okNote:'This is how the confirmation will look. The prototype sent no data or email.',again:'Make another booking',
+t7:'.Book your spot',r0:'Fill in your details, choose your trip and pay the first instalment. We hold your spot while you pay.',
+live:'Limited spots per departure',sumL:'Summary',lN:'First name',lA:'Last name',lT:'WhatsApp <small>with country code</small>',lP:'Package',lS:'Departure date',lC:'How you pay <small>USD instalments with no interest, or card instalments</small>',
+lTerms:'I accept the <a href="#legales">Terms and Conditions</a>, the <a href="#legales">Privacy Policy</a> and the <a href="#legales">Cancellation Policy</a>.',
+mpNote:'You’ll go to Mercado Pago’s secure site. Your card details never go through our servers.',
 fNav:'Explore',fCon:'Contact',fLeg:'Legal',lg1:'Terms and Conditions',lg2:'Privacy Policy',lg3:'Cancellation Policy',arrep:'Withdrawal button',
 prov:'[Company name] · CUIT [00-00000000-0] · Travel agency licence [0000]'
 };
 const UI={
-es:{pick:'Elegí un paquete',pickD:'Elegí una fecha',pickFirst:'Primero elegí un paquete',pickP:'Elegí un plan',left:n=>n===1?'Queda 1 lugar':`Quedan ${n} lugares`,out:'Agotada',soldPack:'Agotado',from:'Desde',price:'Precio a confirmar',reserve:'Reservar',
-  req:'Completá este campo.',mail:'Revisá el email, por ejemplo nombre@email.com.',tel:'Ingresá el teléfono con código de país, por ejemplo +54 9 11 1234 5678.',name:'Usá solo letras, espacios, apóstrofes o guiones.',terms:'Necesitamos que aceptes los términos para reservar.',
-  sum:n=>`Revisá ${n===1?'1 campo':n+' campos'} antes de reservar.`,okP:(n,m)=>`Gracias, ${n}. Te mandamos un email a <strong>${m}</strong> para crear tu cuenta, y el equipo te va a escribir por WhatsApp para confirmar tu plan.`,
-  dP:'Paquete',dS:'Salida',dC:'Plan',pend:'Foto o video pendiente',gal:'Galería',prev:'Anterior',next:'Siguiente',play:'Escuchá el pulso',stop:'Pausar el pulso'},
-en:{pick:'Choose a package',pickD:'Choose a date',pickFirst:'Choose a package first',pickP:'Choose a plan',left:n=>n===1?'1 spot left':`${n} spots left`,out:'Sold out',soldPack:'Sold out',from:'From',price:'Price to be confirmed',reserve:'Book',
-  req:'Please fill in this field.',mail:'Check the email, e.g. name@email.com.',tel:'Enter the phone with country code, e.g. +44 7700 900123.',name:'Use letters, spaces, apostrophes or hyphens only.',terms:'Please accept the terms to book.',
-  sum:n=>`Check ${n===1?'1 field':n+' fields'} before booking.`,okP:(n,m)=>`Thanks, ${n}. We’ve emailed <strong>${m}</strong> so you can create your account, and the team will message you on WhatsApp to confirm your plan.`,
-  dP:'Package',dS:'Departure',dC:'Plan',pend:'Photo or video pending',gal:'Gallery',prev:'Previous',next:'Next',play:'Hear the pulse',stop:'Pause the pulse'}
+es:{pend:'Foto o video pendiente',gal:'Galería',prev:'Anterior',next:'Siguiente',play:'Escuchá el pulso',stop:'Pausar el pulso'},
+en:{pend:'Photo or video pending',gal:'Gallery',prev:'Previous',next:'Next',play:'Hear the pulse',stop:'Pause the pulse'}
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=d=>new Intl.DateTimeFormat(lang==='en'?'en-GB':'es-AR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'));
-const avail=p=>p.deps.filter(x=>x.left>0);
 
 /* ---------- Disco radial (recurso gráfico del brandbook) ---------- */
 {
@@ -669,57 +751,19 @@ $('#prev').onclick=()=>step(-1); $('#next').onclick=()=>step(1);
 $('#track').addEventListener('scroll',()=>{const t=$('#track'),w=t.querySelector('.slide').offsetWidth+16,i=Math.round(t.scrollLeft/w);
   $$('#dots span').forEach((d,k)=>d.classList.toggle('on',k===i));},{passive:true});
 
-/* ---------- Formulario de reserva ---------- */
-const F=$('#form');
-const fillPacks=()=>{const u=UI[lang], cur=$('#f-paquete').value;
-  $('#f-paquete').innerHTML=`<option value="">${u.pick}</option>`+PACKS.filter(p=>avail(p).length).map(p=>`<option value="${p.id}">${esc(p.name[lang])}</option>`).join('');
-  $('#f-paquete').value=cur; fillDeps(true);
-  const cc=$('#f-cuotas').value; $('#f-cuotas').innerHTML=`<option value="">${u.pickP}</option>`+PLANS[lang].map((t,i)=>`<option value="${i}">${t}</option>`).join(''); $('#f-cuotas').value=cc;};
-const fillDeps=keep=>{const u=UI[lang], p=PACKS.find(x=>x.id===$('#f-paquete').value), sel=$('#f-salida'), cur=sel.value;
-  if(!p){sel.innerHTML=`<option value="">${u.pickFirst}</option>`; sel.disabled=true; return;}
-  sel.disabled=false; sel.innerHTML=`<option value="">${u.pickD}</option>`+avail(p).map(x=>`<option value="${x.d}">${fmt(x.d)} · ${u.left(x.left)}</option>`).join('');
-  if(keep) sel.value=cur;};
-$('#f-paquete').addEventListener('change',()=>{fillDeps(); check($('#f-paquete'));});
-const RULES={
-  'f-nombre':v=>!v.trim()?'req':(/^[\p{L}][\p{L}\s'’-]*$/u.test(v.trim())?'':'name'),
-  'f-apellido':v=>!v.trim()?'req':(/^[\p{L}][\p{L}\s'’-]*$/u.test(v.trim())?'':'name'),
-  'f-email':v=>!v.trim()?'req':(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())?'':'mail'),
-  'f-tel':v=>!v.trim()?'req':(/^\+\d[\d\s().-]{6,20}$/.test(v.trim())&&v.replace(/\D/g,'').length>=8?'':'tel'),
-  'f-paquete':v=>v?'':'req','f-salida':v=>v?'':'req','f-cuotas':v=>v!==''?'':'req',
-  'f-terms':(v,el)=>el.checked?'':'terms'
-};
-const check=el=>{const k=RULES[el.id](el.value,el), m=$('#e-'+el.id.slice(2)); m.textContent=k?UI[lang][k]:''; el.setAttribute('aria-invalid',!!k); return !k;};
-F.addEventListener('blur',e=>{if(RULES[e.target.id]&&e.target.value)check(e.target);},true);
-F.addEventListener('input',e=>{if(e.target.getAttribute('aria-invalid')==='true')check(e.target);});
-F.addEventListener('change',e=>{if(e.target.type==='checkbox'||e.target.tagName==='SELECT')check(e.target);});
-F.addEventListener('submit',e=>{
-  e.preventDefault();
-  if($('#f-web').value) return; /* trampa anti-bots */
-  const bad=Object.keys(RULES).map(id=>$('#'+id)).filter(el=>!check(el));
-  const sum=$('#sum');
-  if(bad.length){sum.textContent=UI[lang].sum(bad.length); bad[0].focus(); return;}
-  sum.textContent='';
-  const u=UI[lang], p=PACKS.find(x=>x.id===$('#f-paquete').value);
-  $('#okP').innerHTML=u.okP(esc($('#f-nombre').value.trim()),esc($('#f-email').value.trim()));
-  $('#okD').innerHTML=`<dt>${u.dP}</dt><dd>${esc(p.name[lang])}</dd><dt>${u.dS}</dt><dd>${fmt($('#f-salida').value)}</dd><dt>${u.dC}</dt><dd>${PLANS[lang][$('#f-cuotas').value]}</dd>`;
-  F.hidden=true; $('#ok').hidden=false; $('#ok').focus();
-});
-$('#again').onclick=()=>{F.reset(); fillDeps(); $$('#form [aria-invalid]').forEach(x=>x.removeAttribute('aria-invalid')); $$('#form .err').forEach(x=>x.textContent=''); $('#ok').hidden=true; F.hidden=false; $('#f-nombre').focus();};
-
 /* ---------- Idioma ---------- */
 const ES={}; $$('[data-i]').forEach(el=>{ES[el.dataset.i]??=el.innerHTML;});
 const setLang=l=>{lang=l; document.documentElement.lang=l;
   $$('[data-i]').forEach(el=>{const v=(l==='en'?EN:ES)[el.dataset.i]; if(v!=null) el.innerHTML=v;});
   $$('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===l));
   $('#playL').textContent=audio.on?UI[l].stop:UI[l].play;
-  renderTour(); fillPacks();
-  $$('#form .err').forEach(x=>x.textContent=''); $('#sum').textContent='';
+  renderTour();
   try{localStorage.setItem('128bpm-lang',l)}catch(_){}};
 $$('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
 
 /* ---------- Sección activa en el menú ---------- */
 {
-  const links=$$('#links a.l'), ids=['top','nosotros','viaje','como','tours','faq','reserva'];
+  const links=$$('#links a.l'), ids=['top','nosotros','viaje','paquetes','cuotas','como','tours','faq','reserva'];
   const secs=ids.map(id=>document.getElementById(id)).filter(Boolean);
   let cur=null, ticking=false;
   const spy=()=>{ticking=false; const line=innerHeight*.35; let act=null;
@@ -787,5 +831,6 @@ let saved='es'; try{saved=localStorage.getItem('128bpm-lang')||'es'}catch(_){}
 setLang(saved==='en'?'en':'es');
 }
 </script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

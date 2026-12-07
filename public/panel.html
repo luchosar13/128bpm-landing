@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Panel — 128BPM Trips</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" href="/assets/isotipo.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="admin">
+  <header class="nav">
+    <div class="wrap">
+      <a class="logo" href="#resumen" aria-label="Panel 128BPM"><img src="/assets/logo.png" alt="128BPM Trips" width="137" height="28" /></a>
+      <span class="lbl">Panel</span>
+      <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
+        <a href="#resumen">Resumen</a>
+        <a href="#reservas">Reservas</a>
+        <a href="#nueva">Venta en el local</a>
+        <a href="#paquetes">Paquetes</a>
+        <a href="#alertas">Alertas</a>
+      </nav>
+      <div class="actions" id="who" style="margin-left:auto"></div>
+    </div>
+  </header>
+  <main class="page grid-bg" style="padding-top:32px">
+    <div class="wrap wide" id="root" aria-live="polite">
+      <section class="panel" style="justify-items:center"><div class="spinner" aria-hidden="true"></div></section>
+    </div>
+  </main>
+
+  <dialog id="dlg" class="dlg" aria-labelledby="dlg-title"></dialog>
+
+  <script type="module" src="/panel.js"></script>
+</body>
+</html>
