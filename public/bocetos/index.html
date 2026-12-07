@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>128BPM Trips — Bocetos logo-video</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
+<style>
+/* assets/base.css — tokens y piezas comunes de los bocetos A, B y C.
+   Colores y tipografías tomados de landing/vercel/index.html (sistema cromático oficial + Michroma / Helvetica Neue). */
+:root{
+  --bpm:128; --beat:calc(60s / var(--bpm));
+  --hielo:#F4F5F5; --cian:#0FF6FF; --turq:#02A39F; --verde:#006972; --petroleo:#05474E; --negro:#041106;
+  --display:Michroma,"Tachyon","Eurostile",sans-serif;
+  --text:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--negro);color:var(--hielo);font:300 17px/1.6 var(--text);overflow-x:clip;-webkit-font-smoothing:antialiased}
+img,video{display:block;max-width:100%}
+a{color:var(--cian);text-decoration:none}
+a:hover{color:var(--hielo)}
+:focus-visible{outline:2px solid var(--cian);outline-offset:3px;border-radius:4px}
+strong{font-weight:500}
+h1,h2,h3{margin:0;font-weight:400}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,18px)}
+.d{font-family:var(--display);font-weight:400;text-transform:uppercase;letter-spacing:.01em}
+.lbl{font-family:var(--display);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--cian)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-60px;z-index:60;background:var(--cian);color:var(--negro);padding:10px 16px;border-radius:8px}
+.skip:focus{top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 26px;border-radius:999px;font-family:var(--display);font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid transparent;transition:background .2s,color .2s,border-color .2s}
+.cta{background:var(--cian);color:var(--negro)}
+.cta:hover{background:var(--hielo);color:var(--negro)}
+.ghost{background:transparent;color:var(--hielo);border-color:rgba(244,245,245,.5)}
+.ghost:hover{border-color:var(--cian);color:var(--cian)}
+@keyframes b-dot{0%,100%{opacity:.35;transform:scale(.8)}10%{opacity:1;transform:scale(1.25)}}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--cian);box-shadow:0 0 12px var(--cian);animation:b-dot var(--beat) ease-out infinite}
+
+/* ===== Intro: logo con video adentro ===== */
+.intro{position:relative;height:calc(100vh + var(--run,110vh));height:calc(100svh + var(--run,110svh))}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--negro);isolation:isolate}
+.stage .vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;transform-origin:50% 50%}
+.stage .shade{position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(4,17,6,.15),rgba(4,17,6,.75));opacity:0;pointer-events:none}
+.logo-wrap{position:absolute;inset:0;z-index:2;display:grid;place-items:center;pointer-events:none}
+.logo-wrap svg.logo{display:block;height:auto;overflow:visible}
+.logo .dk{fill:var(--negro)}
+.logo .blk{fill:var(--hielo)}
+.logo .sm{fill:var(--hielo)}
+.logo-wrap .cap{position:absolute;left:0;right:0;top:calc(50% + min(26vw,150px));margin:0;text-align:center;font-family:var(--display);font-size:13px;letter-spacing:1.1em;padding-left:1.1em;color:var(--hielo);display:none}
+.intro[data-logo="i"] .cap{display:block}
+.hint{position:absolute;z-index:3;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;font-family:var(--display);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--hielo);opacity:.85;white-space:nowrap}
+.tag-ph{position:absolute;z-index:4;top:14px;left:14px;font:500 11px/1 var(--text);letter-spacing:.06em;text-transform:uppercase;color:var(--negro);background:var(--cian);padding:7px 10px;border-radius:999px}
+.vbtn{position:absolute;z-index:5;right:14px;bottom:max(14px,env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(244,245,245,.35);background:rgba(4,17,6,.6);color:var(--hielo);font:400 13px var(--text);cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.vbtn:hover{border-color:var(--cian)}
+.vbtn i{width:10px;height:12px;border-left:3px solid currentColor;border-right:3px solid currentColor}
+.vbtn[data-state=paused] i{border:0;border-left:10px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent;width:0;height:0}
+.copy{position:absolute;z-index:3}
+@media(max-width:700px){.vbtn{top:56px;bottom:auto;min-height:40px}}
+
+/* Volver al índice de bocetos (solo para revisión) */
+.review{position:fixed;z-index:70;top:14px;right:14px;font:400 12px var(--text);background:rgba(4,17,6,.75);color:var(--hielo);border:1px solid rgba(15,246,255,.35);padding:8px 12px;border-radius:999px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* Movimiento reducido: sin recorrido de scroll, logo quieto con el poster */
+.rm .intro{height:auto}
+.rm .stage{position:relative;height:auto;min-height:100svh;display:grid;grid-template-rows:minmax(60svh,1fr) auto}
+.rm .logo-wrap{position:relative;grid-row:1}
+.rm .stage .copy{position:relative;grid-row:2;inset:auto;opacity:1!important;transform:none!important;padding:0 max(4vw,18px) 96px}
+.rm .hint{display:none}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}*{scroll-behavior:auto!important}}
+
+/* Footer común */
+.foot{padding:56px 0 40px;border-top:1px solid rgba(15,246,255,.15);font-size:14px}
+.foot .wrap{display:flex;flex-wrap:wrap;gap:24px 48px;justify-content:space-between;align-items:flex-end}
+.foot img{height:26px;width:auto}
+.foot p{margin:0;opacity:.7}
+.vstatus{position:absolute;z-index:5;left:50%;top:56px;transform:translateX(-50%);max-width:min(90vw,520px);background:var(--hielo);color:var(--negro);font:400 14px/1.4 var(--text);padding:10px 14px;border-radius:12px;text-align:center}
+
+</style>
+<style>
+/* VOICE: nota de estudio, corta y clara.
+   IDEA: una hoja de contactos con las tres aperturas, congeladas a mitad de la transición.
+   PICTURE: tres capturas reales de cada boceto en pleno scroll.
+   COLOUR and TYPE: los de la marca: negro, hielo, cian; Michroma + Helvetica Neue.
+   LAYOUT: encabezado, tres tarjetas en grilla, supuestos abajo. */
+main{max-width:1240px;margin:0 auto;padding:clamp(36px,6vw,80px) max(4vw,18px)}
+header img{height:30px;width:auto;margin-bottom:28px}
+h1{font-family:var(--display);font-size:clamp(28px,4vw,48px);line-height:1.05;text-transform:uppercase;text-wrap:balance}
+.intro-p{max-width:680px;font-size:18px;margin:16px 0 40px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.b{display:flex;flex-direction:column;background:var(--petroleo);border-radius:22px;overflow:hidden;color:var(--hielo);transition:transform .2s}
+.b:hover{transform:translateY(-3px);color:var(--hielo)}
+.b img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.b .in{padding:22px 22px 26px;display:flex;flex-direction:column;gap:8px;flex:1}
+.b h2{font-family:var(--display);font-size:20px;text-transform:uppercase}
+.b p{margin:0;font-size:15px}
+.b .go{margin-top:auto;padding-top:12px;font-family:var(--display);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--cian)}
+.notes{margin-top:44px;border-top:1px solid rgba(15,246,255,.18);padding-top:24px;max-width:860px;font-size:15px}
+.notes h2{font-family:var(--display);font-size:14px;letter-spacing:.16em;text-transform:uppercase;color:var(--cian);margin-bottom:10px}
+.notes li{margin-bottom:8px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="img/34dadf207f6b.png" alt="128BPM Trips" width="700" height="143">
+    <h1>Tres aperturas con el logo como ventana a la fiesta</h1>
+    <p class="intro-p">En los tres, la landing abre con el logo y el video de fiesta adentro de las letras. Al scrollear, el logo y el video crecen hasta pasar a la siguiente sección en poco más de una pantalla de recorrido. Cambian la transición y el resto del diseño.</p>
+  </header>
+  <div class="grid">
+    <a class="b" href="boceto-a.html">
+      <img src="img/19bc8ee7df6d.jpg" alt="Boceto A a mitad del zoom: las letras del logo agrandadas con el video adentro" width="720" height="450">
+      <div class="in"><h2>A · Inmersión</h2>
+        <p><strong>Transición:</strong> zoom continuo hacia adentro de la barra del 8|B hasta que la letra es toda la pantalla; ahí aparece el mensaje sobre el video.</p>
+        <p><strong>Resto:</strong> el lenguaje de la landing actual (oscuro, grilla técnica, tarjetas de destinos).</p>
+        <span class="go">Ver boceto A →</span></div>
+    </a>
+    <a class="b" href="boceto-b.html">
+      <img src="img/3db56b6929b1.jpg" alt="Boceto B a mitad de la apertura: las dos mitades del logo se separan y dejan ver la fiesta" width="720" height="450">
+      <div class="in"><h2>B · Apertura</h2>
+        <p><strong>Transición:</strong> el logo crece y se abre por su costura (bloque claro | letras) como dos puertas que dejan pasar a la fiesta.</p>
+        <p><strong>Resto:</strong> editorial y claro, sobre hielo; Londres | Ibiza en dos mitades a sangre que repiten el corte.</p>
+        <span class="go">Ver boceto B →</span></div>
+    </a>
+    <a class="b" href="boceto-c.html">
+      <img src="img/5d86f87ba51e.jpg" alt="Boceto C a mitad de la transición: las letras se disuelven y el video se vuelve una tarjeta" width="720" height="450">
+      <div class="in"><h2>C · Tarjeta</h2>
+        <p><strong>Transición:</strong> el logo crece, las letras se disuelven y el recuadro se vuelve una tarjeta de video redondeada a casi toda la pantalla.</p>
+        <p><strong>Resto:</strong> grilla de tarjetas (bento) con el mismo margen y la misma curva; navegación flotante.</p>
+        <span class="go">Ver boceto C →</span></div>
+    </a>
+  </div>
+  <section class="notes">
+    <h2>Supuestos y pendientes</h2>
+    <ul>
+      <li><strong>Video:</strong> el que pasó Luciano (1920×1080, 5,6 s), sin audio y comprimido a 720p (y 480p en celulares) para que cargue rápido. Si viene de un banco de stock, confirmar su licencia antes de publicar.</li>
+      <li><strong>SUPUESTO · mobile:</strong> en celulares verticales el logo horizontal queda muy finito, así que se usa el isotipo 8|B con “TRIPS” debajo; en desktop y tablets apaisadas va el logo completo.</li>
+      <li>El logo se vectorizó desde los PNG de <code>propuesta/marca/</code>. Para producción conviene el SVG original del brandbook.</li>
+      <li>Accesibilidad: botón para pausar el video, sin zoom ni autoplay con “reducir movimiento” o ahorro de datos, poster mientras carga y enlace para saltar la intro.</li>
+      <li>Formulario, legales y footer completos quedan como en la landing actual; acá se muestran resumidos.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
