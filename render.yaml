@@ -1,0 +1,35 @@
+# Blueprint de Render: https://render.com/docs/blueprint-spec
+# Un solo servicio web (Express) con un disco persistente para la base SQLite.
+services:
+  - type: web
+    name: 128bpm-trips
+    runtime: node
+    plan: 0.5c-512mb        # el plan free no admite discos
+    region: virginia        # la región más cercana a Argentina; no se puede cambiar después
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1             # se puede agrandar después, nunca achicar
+    envVars:
+      - key: DB_PATH
+        value: /var/data/128bpm.db
+      - key: SESSION_SECRET
+        generateValue: true
+      # Secretos: Render los pide al crear el blueprint (después se editan en Environment).
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: MP_WEBHOOK_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: TEAM_EMAIL
+        sync: false
+      # PUBLIC_BASE_URL no hace falta: sin ella se usa la URL .onrender.com del servicio.
+      # Definila recién cuando conectes un dominio propio (https://tu-dominio).

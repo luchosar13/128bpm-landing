@@ -9,8 +9,27 @@ El viaje se cotiza en **dólares** y se paga de una de dos formas:
 
 - `server.js` y los módulos de la raíz: servidor Express (API, webhook de Mercado Pago, panel, recordatorios). Base SQLite en `data/` (no se sube al repo).
 - `public/`: lo que ve el navegador. `index.html` es la landing (diseño ES/EN, animación a 128 BPM) y `app.js` le carga los paquetes, la cotización y el formulario de reserva desde la API. `cuenta`, `pagar`, `resultado` y `panel` son las páginas internas.
-- **Vercel** (`vercel.json`) publica solo `public/` como sitio estático: la landing se ve, pero sin servidor no cargan los paquetes ni funcionan la reserva, la cuenta ni el panel. Para que funcione todo hace falta un hosting que corra Node de forma permanente con disco persistente para `data/` (por ejemplo Railway, Render o un VPS). Pendiente de decidir.
+- **Render** (`render.yaml`): el sitio completo (servidor, API, panel), con un disco persistente para la base. Ver "Deploy en Render".
+- **Vercel** (`vercel.json`): publica solo `public/` como sitio estático. Ahí la landing se ve, pero no cargan los paquetes ni funcionan la reserva, la cuenta ni el panel.
 - Decisiones de producto: `docs/adr/`.
+
+## Deploy en Render
+
+El repo trae un blueprint (`render.yaml`): un servicio web Node en Virginia, plan `0.5c-512mb` (el free no admite discos), con un disco de 1 GB en `/var/data` donde vive la base. Cada push a `main` se despliega solo.
+
+1. En Render: **New > Blueprint**, elegí el repo `128bpm-landing` y confirmá.
+2. Render pide los secretos: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` y `TEAM_EMAIL`. `SESSION_SECRET` se genera solo. Usá primero las credenciales de **prueba** de Mercado Pago.
+3. Cuando termine el deploy, abrí `https://<servicio>.onrender.com/healthz`: tiene que responder `{"ok":true}`.
+4. En Mercado Pago (*Tu app > Webhooks*), cargá `https://<servicio>.onrender.com/webhooks/mercadopago` con el evento "Order (Mercado Pago)" y copiá la clave en `MP_WEBHOOK_SECRET` (Render > Environment). Guardar reinicia el servicio.
+5. Creá los usuarios del panel desde **Shell** en Render: `npm run admin -- crear equipo@tu-dominio.com "Nombre Apellido"`.
+6. La base arranca vacía, con el catálogo de ejemplo de `catalog.js`: ajustá paquetes, fechas y cupos desde el panel. Las reservas de prueba de tu compu no se suben.
+
+A tener en cuenta:
+
+- Sin `PUBLIC_BASE_URL` se usa la URL `.onrender.com` del servicio. Si conectás un dominio propio, definí `PUBLIC_BASE_URL=https://tu-dominio` y actualizá el webhook.
+- Con disco, cada deploy corta el sitio unos segundos (Render apaga la versión anterior antes de levantar la nueva) y el servicio no puede tener más de una instancia.
+- Render saca una copia del disco por día y la guarda 7 días (Disks > Snapshots).
+- Los secretos nuevos que se agreguen a `render.yaml` después de crear el servicio no se piden solos: hay que cargarlos a mano en Environment.
 
 ## Correr
 

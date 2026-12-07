@@ -10,7 +10,7 @@ if (!SECRET) {
 }
 
 const SESSION_DAYS = 14;
-const IS_HTTPS = (process.env.PUBLIC_BASE_URL ?? "").startsWith("https://");
+const IS_HTTPS = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "").startsWith("https://");
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16);

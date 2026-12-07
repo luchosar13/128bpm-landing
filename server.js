@@ -32,7 +32,9 @@ import {
 import { sendDueReminders } from "./reminders.js";
 import { registerAdmin } from "./admin.js";
 
-const { MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, PUBLIC_BASE_URL = "http://localhost:3000", PORT = "3000" } = process.env;
+const { MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET, PORT = "3000" } = process.env;
+// En Render, si no se define PUBLIC_BASE_URL, se usa la URL .onrender.com del servicio.
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
 
 if (!MP_ACCESS_TOKEN) {
   console.error("Falta MP_ACCESS_TOKEN. Copiá .env.example a .env y completalo.");
@@ -306,6 +308,16 @@ app.use(express.json({ limit: "20kb" }));
 app.use(express.static(fileURLToPath(new URL("./public", import.meta.url)), { extensions: ["html"] }));
 
 const ip = (req) => req.ip ?? "?";
+
+// Health check de Render: responde 200 si el proceso y la base andan.
+app.get("/healthz", (_req, res) => {
+  try {
+    db.prepare("SELECT 1").get();
+    res.json({ ok: true });
+  } catch {
+    res.status(503).json({ ok: false });
+  }
+});
 
 // Catálogo con cupos, planes posibles y la cotización actual para mostrar el monto estimado en pesos.
 app.get("/api/catalog", async (_req, res) => {
@@ -769,7 +781,7 @@ setInterval(() => reconcile().catch(() => {}), 15 * 60_000).unref();
 const runReminders = () => sendDueReminders().catch((e) => console.error("[recordatorios]", e.message));
 setInterval(runReminders, 30 * 60_000).unref();
 
-app.listen(Number(PORT), () => {
+const server = app.listen(Number(PORT), () => {
   console.log(`128BPM Trips en http://localhost:${PORT}`);
   if (!MP_WEBHOOK_SECRET) console.warn("Sin MP_WEBHOOK_SECRET: las notificaciones no se validan (solo para desarrollo).");
   expireHolds();
@@ -779,3 +791,16 @@ app.listen(Number(PORT), () => {
     .then((r) => console.log(`Dólar ${r.source}: $${r.sell}`))
     .catch((e) => console.error(e.message));
 });
+
+// Render manda SIGTERM antes de cada deploy: se dejan de aceptar pedidos y se cierra la base
+// para que el WAL de SQLite quede volcado en el disco.
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.once(signal, () => {
+    console.log(`${signal}: cerrando…`);
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}

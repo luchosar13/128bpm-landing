@@ -4,7 +4,8 @@ import { db, nowIso, audit } from "./db.js";
 import { randomToken, hashToken } from "./auth.js";
 import { sendMail } from "./mail.js";
 
-const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL ?? "http://localhost:3000";
+// En Render, si no se define PUBLIC_BASE_URL, se usa la URL .onrender.com del servicio.
+const PUBLIC_BASE_URL = process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
 export const ACTIVATION_DAYS = 7; // RN-10
 export const LATE_DAYS = 5; // RN-25: 5 días después del vencimiento la reserva pasa a "Con atraso"
 export const PAY_LINK_DAYS = 30; // validez del enlace de pago de los recordatorios
