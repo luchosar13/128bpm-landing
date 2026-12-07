@@ -1,8 +1,8 @@
 // CU-11: el equipo gestiona paquetes y salidas desde el panel.
 // Reglas: el cupo no baja de los lugares ocupados; cambiar precio o cupo no toca reservas existentes (RN-29);
 // una salida con reservas no se borra (se oculta) ni cambia de fecha; todo cambio queda en la auditoría.
-import { db, tx, audit, nowIso, seatsTaken } from "./db.js";
-import { getPackages, getPackage, PLAN_OPTIONS } from "./catalog.js";
+import { db, tx, audit, nowIso, seatsTaken, seatsTakenAll } from "./db.js";
+import { getPackages, getPackage, PLAN_OPTIONS, loadCatalog } from "./catalog.js";
 import { buildSchedule, payDeadline, todayAR } from "./plan.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,22 +19,22 @@ function slugify(text) {
   );
 }
 
-function uniqueId(table, base) {
+async function uniqueId(table, base) {
   let id = base;
-  for (let n = 2; db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id); n++) id = `${base}-${n}`;
+  for (let n = 2; await db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id); n++) id = `${base}-${n}`;
   return id;
 }
 
 // Reservas de una salida: las que ocupan lugar y todas las que alguna vez existieron.
-function departureUsage(depId) {
-  const r = db
+async function departureUsage(depId, taken) {
+  const r = await db
     .prepare(
       `SELECT COUNT(*) AS total,
               SUM(status IN ('confirmada', 'completada')) AS active
        FROM bookings WHERE departure_id = ?`,
     )
     .get(depId);
-  return { taken: seatsTaken(depId), total: r.total, active: r.active ?? 0 };
+  return { taken: taken ?? (await seatsTaken(depId)), total: r.total, active: r.active ?? 0 };
 }
 
 export function registerCatalogAdmin(app, { route, HttpError }) {
@@ -76,57 +76,63 @@ export function registerCatalogAdmin(app, { route, HttpError }) {
   // Todo el catálogo, con la ocupación de cada salida y los planes posibles hoy.
   app.get(
     "/api/admin/paquetes",
-    route((_req, res) => {
+    route(async (_req, res) => {
       const today = todayAR();
+      const taken = await seatsTakenAll();
       res.json(
-        getPackages().map((p) => ({
-          ...p,
-          departures: p.departures.map((d) => ({
-            ...d,
-            ...departureUsage(d.id),
-            past: d.date <= today,
-            payBy: payDeadline(d.date),
-            maxPlan: Math.max(0, ...PLAN_OPTIONS.filter((n) => buildSchedule(p.priceUsd, n, d.date, today))),
+        await Promise.all(
+          getPackages().map(async (p) => ({
+            ...p,
+            departures: await Promise.all(
+              p.departures.map(async (d) => ({
+                ...d,
+                ...(await departureUsage(d.id, taken.get(d.id) ?? 0)),
+                past: d.date <= today,
+                payBy: payDeadline(d.date),
+                maxPlan: Math.max(0, ...PLAN_OPTIONS.filter((n) => buildSchedule(p.priceUsd, n, d.date, today))),
+              })),
+            ),
           })),
-        })),
+        ),
       );
     }),
   );
 
   app.post(
     "/api/admin/paquetes",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const v = parsePackage(req.body);
-      const id = tx(() => {
-        const id = uniqueId("packages", slugify(v.name));
+      const id = await tx(async () => {
+        const id = await uniqueId("packages", slugify(v.name));
         const now = nowIso();
         // Sin orden indicado, el paquete nuevo va al final.
-        v.sort ??= db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS n FROM packages").get().n;
-        db.prepare(
+        v.sort ??= (await db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS n FROM packages").get()).n;
+        await db.prepare(
           `INSERT INTO packages (id, name, nights, description, includes, price_usd_cents, featured, published, sort, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).run(id, v.name, v.nights, v.description, JSON.stringify(v.includes), v.priceCents, v.featured ? 1 : 0, v.published ? 1 : 0, v.sort, now, now);
-        audit(actor(admin), "catalogo_paquete_creado", { packageId: id, ...v });
+        await audit(actor(admin), "catalogo_paquete_creado", { packageId: id, ...v });
         return id;
       });
+      await loadCatalog();
       res.json(getPackage(id));
     }),
   );
 
   app.put(
     "/api/admin/paquetes/:id",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const v = parsePackage(req.body);
-      tx(() => {
+      await tx(async () => {
         const before = getPackage(String(req.params.id));
         if (!before) throw new HttpError(404, "Paquete no encontrado.");
         v.sort ??= before.sort;
-        db.prepare(
+        await db.prepare(
           `UPDATE packages SET name = ?, nights = ?, description = ?, includes = ?, price_usd_cents = ?, featured = ?, published = ?, sort = ?, updated_at = ?
            WHERE id = ?`,
         ).run(v.name, v.nights, v.description, JSON.stringify(v.includes), v.priceCents, v.featured ? 1 : 0, v.published ? 1 : 0, v.sort, nowIso(), before.id);
         const { departures, ...antes } = before;
-        audit(actor(admin), "catalogo_paquete_editado", {
+        await audit(actor(admin), "catalogo_paquete_editado", {
           packageId: before.id,
           antes,
           despues: { ...v, priceUsd: v.priceCents / 100 },
@@ -134,6 +140,7 @@ export function registerCatalogAdmin(app, { route, HttpError }) {
           ...(before.priceUsd * 100 !== v.priceCents && { cambioDePrecio: `${before.priceUsd} → ${v.priceCents / 100}` }),
         });
       });
+      await loadCatalog();
       res.json(getPackage(String(req.params.id)));
     }),
   );
@@ -141,78 +148,82 @@ export function registerCatalogAdmin(app, { route, HttpError }) {
   // Solo se borra un paquete que nunca tuvo reservas. Si tuvo, se oculta.
   app.delete(
     "/api/admin/paquetes/:id",
-    route((req, res, admin) => {
-      tx(() => {
+    route(async (req, res, admin) => {
+      await tx(async () => {
         const pkg = getPackage(String(req.params.id));
         if (!pkg) throw new HttpError(404, "Paquete no encontrado.");
-        if (db.prepare("SELECT 1 FROM bookings WHERE package_id = ?").get(pkg.id))
+        if (await db.prepare("SELECT 1 FROM bookings WHERE package_id = ?").get(pkg.id))
           throw new HttpError(409, "Este paquete tiene reservas: no se puede borrar. Despublicalo para que deje de verse.");
-        db.prepare("DELETE FROM departures WHERE package_id = ?").run(pkg.id);
-        db.prepare("DELETE FROM packages WHERE id = ?").run(pkg.id);
-        audit(actor(admin), "catalogo_paquete_eliminado", { packageId: pkg.id, paquete: pkg });
+        await db.prepare("DELETE FROM departures WHERE package_id = ?").run(pkg.id);
+        await db.prepare("DELETE FROM packages WHERE id = ?").run(pkg.id);
+        await audit(actor(admin), "catalogo_paquete_eliminado", { packageId: pkg.id, paquete: pkg });
       });
+      await loadCatalog();
       res.json({ ok: true });
     }),
   );
 
   app.post(
     "/api/admin/paquetes/:id/salidas",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const v = parseDeparture(req.body, { requireFuture: true });
       const pkgId = String(req.params.id);
-      tx(() => {
+      await tx(async () => {
         if (!getPackage(pkgId)) throw new HttpError(404, "Paquete no encontrado.");
-        const id = uniqueId("departures", `${pkgId}-${v.date}`);
+        const id = await uniqueId("departures", `${pkgId}-${v.date}`);
         const now = nowIso();
-        db.prepare(
+        await db.prepare(
           "INSERT INTO departures (id, package_id, date, return_date, seats, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         ).run(id, pkgId, v.date, v.returnDate, v.seats, v.published ? 1 : 0, now, now);
-        audit(actor(admin), "catalogo_salida_creada", { packageId: pkgId, departureId: id, ...v });
+        await audit(actor(admin), "catalogo_salida_creada", { packageId: pkgId, departureId: id, ...v });
       });
+      await loadCatalog();
       res.json(getPackage(pkgId));
     }),
   );
 
   app.put(
     "/api/admin/salidas/:id",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const depId = String(req.params.id);
-      const before = db.prepare("SELECT * FROM departures WHERE id = ?").get(depId);
+      const before = await db.prepare("SELECT * FROM departures WHERE id = ?").get(depId);
       if (!before) throw new HttpError(404, "Salida no encontrada.");
       const v = parseDeparture(req.body, { requireFuture: req.body?.date !== before.date });
-      tx(() => {
-        const usage = departureUsage(depId);
+      await tx(async () => {
+        const usage = await departureUsage(depId);
         if (v.seats < usage.taken)
           throw bad(`Hay ${usage.taken} lugares ocupados: el cupo no puede ser menor.`, "seats");
         // Mover la fecha cambiaría vencimientos y la fecha límite de planes ya acordados.
         if (v.date !== before.date && (usage.active > 0 || usage.taken > 0))
           throw bad("La salida tiene reservas: no se puede cambiar la fecha. Creá otra salida y movelas.", "date");
-        db.prepare("UPDATE departures SET date = ?, return_date = ?, seats = ?, published = ?, updated_at = ? WHERE id = ?").run(
+        await db.prepare("UPDATE departures SET date = ?, return_date = ?, seats = ?, published = ?, updated_at = ? WHERE id = ?").run(
           v.date, v.returnDate, v.seats, v.published ? 1 : 0, nowIso(), depId,
         );
-        audit(actor(admin), "catalogo_salida_editada", {
+        await audit(actor(admin), "catalogo_salida_editada", {
           packageId: before.package_id,
           departureId: depId,
           antes: { date: before.date, returnDate: before.return_date, seats: before.seats, published: !!before.published },
           despues: v,
         });
       });
+      await loadCatalog();
       res.json(getPackage(before.package_id));
     }),
   );
 
   app.delete(
     "/api/admin/salidas/:id",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const depId = String(req.params.id);
-      const dep = db.prepare("SELECT * FROM departures WHERE id = ?").get(depId);
+      const dep = await db.prepare("SELECT * FROM departures WHERE id = ?").get(depId);
       if (!dep) throw new HttpError(404, "Salida no encontrada.");
-      tx(() => {
-        if (departureUsage(depId).total > 0)
+      await tx(async () => {
+        if ((await departureUsage(depId)).total > 0)
           throw new HttpError(409, "Esta salida tiene reservas: no se puede borrar. Ocultala para que deje de verse.");
-        db.prepare("DELETE FROM departures WHERE id = ?").run(depId);
-        audit(actor(admin), "catalogo_salida_eliminada", { packageId: dep.package_id, departureId: depId, salida: dep });
+        await db.prepare("DELETE FROM departures WHERE id = ?").run(depId);
+        await audit(actor(admin), "catalogo_salida_eliminada", { packageId: dep.package_id, departureId: depId, salida: dep });
       });
+      await loadCatalog();
       res.json(getPackage(dep.package_id));
     }),
   );

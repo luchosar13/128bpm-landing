@@ -1,10 +1,8 @@
 # Blueprint de Render: https://render.com/docs/blueprint-spec
-# Versión de PRUEBAS en el plan gratuito. Limitaciones:
-#   - Sin disco: la base SQLite se borra en cada deploy, reinicio o cuando el servicio se duerme
-#     (después de ~15 minutos sin visitas). Arranca de nuevo con el catálogo de ejemplo.
-#   - Dormido no corren las tareas automáticas (vencimiento de lugares, conciliación, recordatorios).
+# Versión de PRUEBAS en el plan gratuito, con la base en Turso (los datos no se pierden).
+#   - El servicio se duerme después de ~15 minutos sin visitas: la primera visita tarda, y mientras
+#     duerme no corren las tareas automáticas (vencimiento de lugares, conciliación, recordatorios).
 #   - Sin Shell: el usuario del panel se crea solo al arrancar con ADMIN_EMAIL y ADMIN_PASSWORD.
-# Para producción: plan pago + disco (ver "Pasar a producción" en el README).
 services:
   - type: web
     name: 128bpm-trips
@@ -19,6 +17,11 @@ services:
     envVars:
       - key: SESSION_SECRET
         generateValue: true
+      # Base de datos en Turso: URL libsql://… y token de la base (Turso > base > Create Token).
+      - key: TURSO_DATABASE_URL
+        value: libsql://128bpm-pruebas-luchosar13.aws-us-east-1.turso.io
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       # Render los pide al crear el blueprint (después se editan en Environment).
       - key: MP_ACCESS_TOKEN    # usá el de PRUEBA
         sync: false

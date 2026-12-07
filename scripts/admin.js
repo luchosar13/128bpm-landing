@@ -17,40 +17,42 @@ async function main() {
     case "crear": {
       const name = nameParts.join(" ").trim();
       if (!email || !name) throw new Error('Uso: npm run admin -- crear email@dominio "Nombre Apellido"');
-      if (db.prepare("SELECT 1 FROM admins WHERE email = ?").get(email)) throw new Error("Ese email ya es del equipo.");
+      if (await db.prepare("SELECT 1 FROM admins WHERE email = ?").get(email)) throw new Error("Ese email ya es del equipo.");
       const password = newPassword();
-      db.prepare("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)").run(
+      await db.prepare("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)").run(
         email, name, await hashPassword(password), nowIso(),
       );
-      audit("consola", "equipo_alta", { email });
+      await audit("consola", "equipo_alta", { email });
       console.log(`Listo. ${name} entra en /panel.html con:\n  ${email}\n  ${password}`);
       break;
     }
     case "clave": {
-      const admin = db.prepare("SELECT * FROM admins WHERE email = ?").get(email);
+      const admin = await db.prepare("SELECT * FROM admins WHERE email = ?").get(email);
       if (!admin) throw new Error("No existe ese integrante.");
       const password = newPassword();
-      db.prepare("UPDATE admins SET password_hash = ?, active = 1 WHERE id = ?").run(await hashPassword(password), admin.id);
-      audit("consola", "equipo_clave", { email });
+      await db.prepare("UPDATE admins SET password_hash = ?, active = 1 WHERE id = ?").run(await hashPassword(password), admin.id);
+      await audit("consola", "equipo_clave", { email });
       console.log(`Nueva contraseña de ${email}: ${password}`);
       break;
     }
     case "desactivar": {
-      const r = db.prepare("UPDATE admins SET active = 0 WHERE email = ?").run(email);
+      const r = await db.prepare("UPDATE admins SET active = 0 WHERE email = ?").run(email);
       if (!r.changes) throw new Error("No existe ese integrante.");
-      audit("consola", "equipo_baja", { email });
+      await audit("consola", "equipo_baja", { email });
       console.log(`${email} ya no puede entrar al panel.`);
       break;
     }
     case "listar":
-      console.table(db.prepare("SELECT email, name, active, created_at FROM admins ORDER BY id").all());
+      console.table(await db.prepare("SELECT email, name, active, created_at FROM admins ORDER BY id").all());
       break;
     default:
       console.log("Comandos: crear, clave, desactivar, listar");
   }
 }
 
-main().catch((e) => {
-  console.error(e.message);
-  process.exit(1);
-});
+main()
+  .then(() => db.close())
+  .catch((e) => {
+    console.error(e.message);
+    process.exit(1);
+  });

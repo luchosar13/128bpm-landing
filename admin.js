@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { getPackages, PLAN_OPTIONS, findDeparture } from "./catalog.js";
 import { registerCatalogAdmin } from "./catalog-admin.js";
 import { buildSchedule, payDeadline, todayAR } from "./plan.js";
-import { db, tx, audit, nowIso, seatsTaken } from "./db.js";
+import { db, tx, audit, nowIso, seatsTaken, seatsTakenAll } from "./db.js";
 import { getUsdRate, usdCentsToArs } from "./fx.js";
 import { verifyPassword, startSession, endSession, sessionUserId, rateLimit } from "./auth.js";
 import { sendMail } from "./mail.js";
@@ -43,9 +43,9 @@ function addDays(iso, days) {
 /* ---------------- Consultas ---------------- */
 
 // Reservas con lo pagado y el próximo vencimiento.
-function bookingRows(where = "1=1", params = []) {
+async function bookingRows(where = "1=1", params = []) {
   const lateBefore = addDays(todayAR(), -LATE_DAYS);
-  return db
+  return (await db
     .prepare(
       `SELECT b.*,
               COALESCE(SUM(CASE WHEN i.status = 'pagada' THEN i.amount_usd_cents END), 0) AS paid_cents,
@@ -57,7 +57,7 @@ function bookingRows(where = "1=1", params = []) {
        GROUP BY b.id
        ORDER BY b.created_at DESC`,
     )
-    .all(lateBefore, ...params)
+    .all(lateBefore, ...params))
     .map((b) => {
       const info = packageInfo(b.package_id, b.departure_id);
       const holdActive = b.status === "pendiente_pago" && b.hold_expires_at > nowIso();
@@ -87,21 +87,21 @@ function bookingRows(where = "1=1", params = []) {
     });
 }
 
-function bookingDetail(id) {
-  const [b] = bookingRows("b.id = ?", [id]);
+async function bookingDetail(id) {
+  const [b] = await bookingRows("b.id = ?", [id]);
   if (!b) return null;
-  const raw = db.prepare("SELECT * FROM bookings WHERE id = ?").get(id);
-  const user = raw.user_id ? db.prepare("SELECT email, password_hash, activated_at FROM users WHERE id = ?").get(raw.user_id) : null;
-  const installments = db
+  const raw = await db.prepare("SELECT * FROM bookings WHERE id = ?").get(id);
+  const user = raw.user_id ? await db.prepare("SELECT email, password_hash, activated_at FROM users WHERE id = ?").get(raw.user_id) : null;
+  const installments = (await db
     .prepare("SELECT * FROM installments WHERE booking_id = ? ORDER BY number")
-    .all(id)
+    .all(id))
     .map((i) => ({ id: i.id, number: i.number, usd: usd(i.amount_usd_cents), dueDate: i.due_date, status: i.status, paidAt: i.paid_at, paymentId: i.payment_id }));
-  const payments = db
+  const payments = (await db
     .prepare(
       `SELECT p.*, i.number AS cuota FROM payments p JOIN installments i ON i.id = p.installment_id
        WHERE p.booking_id = ? AND p.status IN ('aprobado', 'anulado', 'creado') ORDER BY COALESCE(p.paid_at, p.created_at)`,
     )
-    .all(id)
+    .all(id))
     .map((p) => ({
       id: p.id,
       cuota: p.cuota,
@@ -124,9 +124,9 @@ function bookingDetail(id) {
       voidReason: p.void_reason,
       expired: p.status === "creado" && p.expires_at < nowIso(),
     }));
-  const history = db
+  const history = (await db
     .prepare("SELECT at, actor, event, data FROM audit WHERE json_extract(data, '$.bookingId') = ? ORDER BY id")
-    .all(id)
+    .all(id))
     .map((h) => ({ ...h, data: h.data ? JSON.parse(h.data) : null }));
   return {
     ...b,
@@ -167,12 +167,12 @@ function parseManualPayment(body, rate) {
 
 // Registra el pago de la próxima cuota impaga (las cuotas se pagan en orden, P-54).
 // Se llama DENTRO de una transacción.
-function registerManualPaymentTx({ bookingId, admin, input }) {
-  const booking = db.prepare("SELECT * FROM bookings WHERE id = ?").get(bookingId);
+async function registerManualPaymentTx({ bookingId, admin, input }) {
+  const booking = await db.prepare("SELECT * FROM bookings WHERE id = ?").get(bookingId);
   if (!booking) throw new HttpError(404, "Reserva no encontrada.");
   if (booking.status === "cancelada") throw new HttpError(409, "La reserva está cancelada.");
   if (booking.status === "completada") throw new HttpError(409, "La reserva ya está paga.");
-  const inst = db
+  const inst = await db
     .prepare("SELECT * FROM installments WHERE booking_id = ? AND status != 'pagada' ORDER BY number LIMIT 1")
     .get(bookingId);
   if (!inst) throw new HttpError(409, "No hay cuotas pendientes.");
@@ -181,7 +181,7 @@ function registerManualPaymentTx({ bookingId, admin, input }) {
     input.moneda === "USD" ? (inst.amount_usd_cents / 100).toFixed(2) : usdCentsToArs(inst.amount_usd_cents, input.fx).toFixed(2);
   const paymentId = `man_${crypto.randomUUID()}`;
   const now = nowIso();
-  db.prepare(
+  await db.prepare(
     `INSERT INTO payments (id, booking_id, installment_id, channel, currency, amount, amount_usd_cents, fx_rate, fx_source,
        status, registered_by, note, created_at, processed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'aprobado', ?, ?, ?, ?)`,
@@ -189,11 +189,11 @@ function registerManualPaymentTx({ bookingId, admin, input }) {
     paymentId, bookingId, inst.id, input.medio, input.moneda, amount, inst.amount_usd_cents,
     input.fx, input.fx ? "Cargada por el equipo" : null, admin.email, input.nota || null, now, now,
   );
-  if (booking.status === "confirmada" && db.prepare("SELECT 1 FROM payments WHERE installment_id = ? AND status = 'creado' AND channel = 'mercadopago' AND expires_at > ?").get(inst.id, now)) {
-    audit(`equipo:${admin.email}`, "alerta_pago_mp_abierto", { bookingId, cuota: inst.number, paymentId });
+  if (booking.status === "confirmada" && await db.prepare("SELECT 1 FROM payments WHERE installment_id = ? AND status = 'creado' AND channel = 'mercadopago' AND expires_at > ?").get(inst.id, now)) {
+    await audit(`equipo:${admin.email}`, "alerta_pago_mp_abierto", { bookingId, cuota: inst.number, paymentId });
   }
-  const settled = settleInstallment({ paymentId, installmentId: inst.id, paidAt: new Date(`${input.fecha}T12:00:00-03:00`).toISOString() });
-  audit(`equipo:${admin.email}`, "pago_manual_registrado", {
+  const settled = await settleInstallment({ paymentId, installmentId: inst.id, paidAt: new Date(`${input.fecha}T12:00:00-03:00`).toISOString() });
+  await audit(`equipo:${admin.email}`, "pago_manual_registrado", {
     bookingId,
     paymentId,
     cuota: inst.number,
@@ -203,7 +203,7 @@ function registerManualPaymentTx({ bookingId, admin, input }) {
     fx: input.fx,
     fecha: input.fecha,
   });
-  return { ...settled, payment: db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId) };
+  return { ...settled, payment: await db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId) };
 }
 
 /* ---------------- CSV ---------------- */
@@ -221,9 +221,9 @@ const num = (n) => (n == null ? "" : String(n).replace(".", ","));
 export function registerAdmin(app) {
   const ip = (req) => req.ip ?? "?";
 
-  function requireAdmin(req, res) {
+  async function requireAdmin(req, res) {
     const id = sessionUserId(req, ADMIN_COOKIE);
-    const admin = id && db.prepare("SELECT * FROM admins WHERE id = ? AND active = 1").get(id);
+    const admin = id && await db.prepare("SELECT * FROM admins WHERE id = ? AND active = 1").get(id);
     if (!admin) {
       res.status(401).json({ error: "Iniciá sesión." });
       return null;
@@ -233,7 +233,7 @@ export function registerAdmin(app) {
 
   // Envuelve una ruta del panel: exige sesión del equipo y traduce los HttpError.
   const route = (fn) => async (req, res) => {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
     try {
       await fn(req, res, admin);
@@ -247,13 +247,13 @@ export function registerAdmin(app) {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     if (!rateLimit(`admin-login:${ip(req)}`, 8, 900_000))
       return res.status(429).json({ error: "Demasiados intentos. Esperá 15 minutos." });
-    const admin = db.prepare("SELECT * FROM admins WHERE email = ? AND active = 1").get(email);
+    const admin = await db.prepare("SELECT * FROM admins WHERE email = ? AND active = 1").get(email);
     if (!admin || !(await verifyPassword(String(req.body?.password ?? ""), admin.password_hash))) {
-      audit("sistema", "login_equipo_fallido", { email, ip: ip(req) });
+      await audit("sistema", "login_equipo_fallido", { email, ip: ip(req) });
       return res.status(401).json({ error: "Email o contraseña incorrectos." });
     }
     startSession(res, admin.id, { cookie: ADMIN_COOKIE, hours: ADMIN_SESSION_HOURS });
-    audit(`equipo:${admin.email}`, "login_equipo", { ip: ip(req) });
+    await audit(`equipo:${admin.email}`, "login_equipo", { ip: ip(req) });
     res.json({ ok: true });
   });
 
@@ -264,7 +264,7 @@ export function registerAdmin(app) {
 
   registerCatalogAdmin(app, { route, HttpError });
 
-  app.get("/api/admin/me", route((_req, res, admin) => res.json({ name: admin.name, email: admin.email })));
+  app.get("/api/admin/me", route(async (_req, res, admin) => res.json({ name: admin.name, email: admin.email })));
 
   // Ocupación por salida, reservas con atraso, cobrado del mes y alertas recientes.
   app.get(
@@ -274,22 +274,26 @@ export function registerAdmin(app) {
       try {
         rate = await getUsdRate();
       } catch {}
+      const now = nowIso();
+      const taken = await seatsTakenAll(now);
+      const countRows = await db
+        .prepare(
+          `SELECT departure_id, SUM(status = 'confirmada') AS confirmadas, SUM(status = 'completada') AS completadas,
+                  SUM(status = 'pendiente_pago' AND hold_expires_at > ?) AS pagando
+           FROM bookings GROUP BY departure_id`,
+        )
+        .all(now);
+      const countsByDep = new Map(countRows.map((c) => [c.departure_id, c]));
       const departures = getPackages().flatMap((pkg) =>
         pkg.departures.map((dep) => {
-          const counts = db
-            .prepare(
-              `SELECT SUM(status = 'confirmada') AS confirmadas, SUM(status = 'completada') AS completadas,
-                      SUM(status = 'pendiente_pago' AND hold_expires_at > ?) AS pagando
-               FROM bookings WHERE departure_id = ?`,
-            )
-            .get(nowIso(), dep.id);
+          const counts = countsByDep.get(dep.id) ?? {};
           return {
             id: dep.id,
             packageName: pkg.name,
             date: dep.date,
             published: dep.published && pkg.published,
             seats: dep.seats,
-            taken: seatsTaken(dep.id),
+            taken: taken.get(dep.id) ?? 0,
             confirmed: counts.confirmadas ?? 0,
             completed: counts.completadas ?? 0,
             paying: counts.pagando ?? 0,
@@ -297,16 +301,18 @@ export function registerAdmin(app) {
         }),
       );
       const monthStart = `${todayAR().slice(0, 7)}-01`;
-      const collected = db
+      const collected = await db
         .prepare(
           `SELECT currency, channel, SUM(CAST(amount AS REAL)) AS total, SUM(amount_usd_cents) AS usd_cents, COUNT(*) AS n
            FROM payments WHERE status = 'aprobado' AND processed_at >= ? GROUP BY currency, channel`,
         )
         .all(new Date(`${monthStart}T00:00:00-03:00`).toISOString());
-      const late = bookingRows("b.status = 'confirmada'").filter((b) => b.late);
-      const alerts = db
-        .prepare("SELECT COUNT(*) AS n FROM audit WHERE (event LIKE 'alerta_%' OR event LIKE 'fx_%') AND at > ?")
-        .get(new Date(Date.now() - 7 * 86_400_000).toISOString()).n;
+      const late = (await bookingRows("b.status = 'confirmada'")).filter((b) => b.late);
+      const alerts = (
+        await db
+          .prepare("SELECT COUNT(*) AS n FROM audit WHERE (event LIKE 'alerta_%' OR event LIKE 'fx_%') AND at > ?")
+          .get(new Date(Date.now() - 7 * 86_400_000).toISOString())
+      ).n;
       res.json({
         rate: rate && { sell: rate.sell, source: rate.source, updatedAt: rate.sourceUpdatedAt },
         departures,
@@ -320,8 +326,9 @@ export function registerAdmin(app) {
   // Catálogo para el formulario de reserva en el local.
   app.get(
     "/api/admin/catalogo",
-    route((_req, res) => {
+    route(async (_req, res) => {
       const today = todayAR();
+      const taken = await seatsTakenAll();
       res.json(
         getPackages().map((pkg) => ({
           id: pkg.id,
@@ -332,7 +339,7 @@ export function registerAdmin(app) {
             id: dep.id,
             date: dep.date,
             published: dep.published,
-            seatsLeft: Math.max(0, dep.seats - seatsTaken(dep.id)),
+            seatsLeft: Math.max(0, dep.seats - (taken.get(dep.id) ?? 0)),
             plans: PLAN_OPTIONS.filter((n) => buildSchedule(pkg.priceUsd, n, dep.date, today)),
           })),
         })),
@@ -342,7 +349,7 @@ export function registerAdmin(app) {
 
   app.get(
     "/api/admin/reservas",
-    route((req, res) => {
+    route(async (req, res) => {
       const { estado = "activas", salida = "", q = "" } = req.query;
       const where = [];
       const params = [];
@@ -364,7 +371,7 @@ export function registerAdmin(app) {
         where.push("(lower(b.id) LIKE ? OR lower(b.email) LIKE ? OR lower(b.first_name || ' ' || b.last_name) LIKE ? OR b.phone LIKE ?)");
         params.push(...Array(4).fill(`%${term}%`));
       }
-      let rows = bookingRows(where.join(" AND ") || "1=1", params);
+      let rows = await bookingRows(where.join(" AND ") || "1=1", params);
       if (estado === "atraso") rows = rows.filter((b) => b.late);
       res.json(rows);
     }),
@@ -372,8 +379,8 @@ export function registerAdmin(app) {
 
   app.get(
     "/api/admin/reservas/:id",
-    route((req, res) => {
-      const detail = bookingDetail(String(req.params.id));
+    route(async (req, res) => {
+      const detail = await bookingDetail(String(req.params.id));
       if (!detail) throw new HttpError(404, "Reserva no encontrada.");
       res.json(detail);
     }),
@@ -388,33 +395,33 @@ export function registerAdmin(app) {
         rate = await getUsdRate();
       } catch {}
       const input = parseManualPayment(req.body, rate);
-      const result = tx(() => registerManualPaymentTx({ bookingId: String(req.params.id), admin, input }));
+      const result = await tx(async () => await registerManualPaymentTx({ bookingId: String(req.params.id), admin, input }));
       await notifyPayment(result);
-      res.json(bookingDetail(result.booking.id));
+      res.json(await bookingDetail(result.booking.id));
     }),
   );
 
   // Un pago manual cargado por error se anula con motivo; no se borra (RN-22).
   app.post(
     "/api/admin/pagos/:id/anular",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const motivo = String(req.body?.motivo ?? "").trim();
       if (motivo.length < 5) throw new HttpError(400, "Escribí el motivo de la anulación.");
-      const bookingId = tx(() => {
-        const p = db.prepare("SELECT * FROM payments WHERE id = ?").get(String(req.params.id));
+      const bookingId = await tx(async () => {
+        const p = await db.prepare("SELECT * FROM payments WHERE id = ?").get(String(req.params.id));
         if (!p) throw new HttpError(404, "Pago no encontrado.");
         if (!MANUAL_CHANNELS.includes(p.channel))
           throw new HttpError(409, "Los pagos de Mercado Pago no se anulan acá: se devuelven desde Mercado Pago.");
         if (p.status !== "aprobado") throw new HttpError(409, "El pago ya está anulado.");
-        db.prepare("UPDATE payments SET status = 'anulado', voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?").run(
+        await db.prepare("UPDATE payments SET status = 'anulado', voided_at = ?, voided_by = ?, void_reason = ? WHERE id = ?").run(
           nowIso(), admin.email, motivo, p.id,
         );
-        db.prepare("UPDATE installments SET status = 'impaga', paid_at = NULL, payment_id = NULL WHERE payment_id = ?").run(p.id);
-        db.prepare("UPDATE bookings SET status = 'confirmada' WHERE id = ? AND status = 'completada'").run(p.booking_id);
-        audit(`equipo:${admin.email}`, "pago_anulado", { bookingId: p.booking_id, paymentId: p.id, motivo, monto: p.amount, moneda: p.currency });
+        await db.prepare("UPDATE installments SET status = 'impaga', paid_at = NULL, payment_id = NULL WHERE payment_id = ?").run(p.id);
+        await db.prepare("UPDATE bookings SET status = 'confirmada' WHERE id = ? AND status = 'completada'").run(p.booking_id);
+        await audit(`equipo:${admin.email}`, "pago_anulado", { bookingId: p.booking_id, paymentId: p.id, motivo, monto: p.amount, moneda: p.currency });
         return p.booking_id;
       });
-      res.json(bookingDetail(bookingId));
+      res.json(await bookingDetail(bookingId));
     }),
   );
 
@@ -424,14 +431,14 @@ export function registerAdmin(app) {
     route(async (req, res, admin) => {
       const motivo = String(req.body?.motivo ?? "").trim();
       if (motivo.length < 5) throw new HttpError(400, "Escribí el motivo de la cancelación.");
-      const booking = tx(() => {
-        const b = db.prepare("SELECT * FROM bookings WHERE id = ?").get(String(req.params.id));
+      const booking = await tx(async () => {
+        const b = await db.prepare("SELECT * FROM bookings WHERE id = ?").get(String(req.params.id));
         if (!b) throw new HttpError(404, "Reserva no encontrada.");
         if (["cancelada", "vencida"].includes(b.status)) throw new HttpError(409, "La reserva ya no está activa.");
-        db.prepare("UPDATE bookings SET status = 'cancelada', cancelled_at = ?, cancel_reason = ?, hold_expires_at = NULL WHERE id = ?").run(
+        await db.prepare("UPDATE bookings SET status = 'cancelada', cancelled_at = ?, cancel_reason = ?, hold_expires_at = NULL WHERE id = ?").run(
           nowIso(), motivo, b.id,
         );
-        audit(`equipo:${admin.email}`, "reserva_cancelada", { bookingId: b.id, motivo, estadoAnterior: b.status });
+        await audit(`equipo:${admin.email}`, "reserva_cancelada", { bookingId: b.id, motivo, estadoAnterior: b.status });
         return b;
       });
       const info = packageInfo(booking.package_id, booking.departure_id);
@@ -440,18 +447,18 @@ export function registerAdmin(app) {
         subject: `Reserva ${booking.id} cancelada`,
         text: `Hola ${booking.first_name}:\n\nTu reserva ${booking.id} (${info.packageName}, salida ${info.departureDate}) fue cancelada.\nMotivo: ${motivo}\n\nSi corresponde un reintegro, el equipo te contacta por WhatsApp según la Política de Cancelación.\n\n128BPM Trips`,
       });
-      res.json(bookingDetail(booking.id));
+      res.json(await bookingDetail(booking.id));
     }),
   );
 
   app.post(
     "/api/admin/reservas/:id/reenviar-acceso",
     route(async (req, res, admin) => {
-      const b = db.prepare("SELECT user_id FROM bookings WHERE id = ?").get(String(req.params.id));
-      const user = b?.user_id && db.prepare("SELECT * FROM users WHERE id = ?").get(b.user_id);
+      const b = await db.prepare("SELECT user_id FROM bookings WHERE id = ?").get(String(req.params.id));
+      const user = b?.user_id && await db.prepare("SELECT * FROM users WHERE id = ?").get(b.user_id);
       if (!user) throw new HttpError(409, "La cuenta se crea con el primer pago aprobado.");
       await sendAccessEmail(user);
-      audit(`equipo:${admin.email}`, "acceso_reenviado", { bookingId: String(req.params.id), userId: user.id });
+      await audit(`equipo:${admin.email}`, "acceso_reenviado", { bookingId: String(req.params.id), userId: user.id });
       res.json({ ok: true });
     }),
   );
@@ -486,33 +493,33 @@ export function registerAdmin(app) {
       } catch {}
       const input = parseManualPayment(b.pago, rate);
 
-      const result = tx(() => {
-        if (db.prepare("SELECT 1 FROM bookings WHERE email = ? AND package_id = ? AND status IN ('confirmada', 'completada')").get(email, pkg.id))
+      const result = await tx(async () => {
+        if (await db.prepare("SELECT 1 FROM bookings WHERE email = ? AND package_id = ? AND status IN ('confirmada', 'completada')").get(email, pkg.id))
           throw new HttpError(409, "Ese email ya tiene una reserva activa de este paquete.");
-        if (seatsTaken(dep.id) >= dep.seats) throw new HttpError(409, "La salida no tiene lugares.");
+        if ((await seatsTaken(dep.id)) >= dep.seats) throw new HttpError(409, "La salida no tiene lugares.");
         const id = `R-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
         const now = nowIso();
-        db.prepare(
+        await db.prepare(
           `INSERT INTO bookings (id, email, first_name, last_name, phone, package_id, departure_id, plan_count, price_usd_cents,
              status, hold_expires_at, terms_version, terms_accepted_at, created_at, source)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente_pago', NULL, ?, ?, ?, 'local')`,
         ).run(id, email, nombre, apellido, telefono, pkg.id, dep.id, cuotas, Math.round(pkg.priceUsd * 100), TERMS_VERSION, now, now);
         const ins = db.prepare("INSERT INTO installments (booking_id, number, amount_usd_cents, due_date) VALUES (?, ?, ?, ?)");
-        for (const s of schedule) ins.run(id, s.number, s.amountUsdCents, s.dueDate);
-        audit(`equipo:${admin.email}`, "reserva_creada_en_local", { bookingId: id, email, departure: dep.id, cuotas });
-        return registerManualPaymentTx({ bookingId: id, admin, input });
+        for (const s of schedule) await ins.run(id, s.number, s.amountUsdCents, s.dueDate);
+        await audit(`equipo:${admin.email}`, "reserva_creada_en_local", { bookingId: id, email, departure: dep.id, cuotas });
+        return await registerManualPaymentTx({ bookingId: id, admin, input });
       });
       await notifyPayment(result);
-      res.json(bookingDetail(result.booking.id));
+      res.json(await bookingDetail(result.booking.id));
     }),
   );
 
   app.get(
     "/api/admin/alertas",
-    route((_req, res) => {
-      const rows = db
+    route(async (_req, res) => {
+      const rows = (await db
         .prepare("SELECT id, at, actor, event, data FROM audit WHERE event LIKE 'alerta_%' OR event LIKE 'fx_%' ORDER BY id DESC LIMIT 200")
-        .all()
+        .all())
         .map((r) => ({ ...r, data: r.data ? JSON.parse(r.data) : null }));
       res.json(rows);
     }),
@@ -521,12 +528,12 @@ export function registerAdmin(app) {
   // CU-17: reportes en CSV (se abren en Excel). La descarga queda registrada porque tiene datos personales.
   app.get(
     "/api/admin/export",
-    route((req, res, admin) => {
+    route(async (req, res, admin) => {
       const tipo = req.query.tipo === "cobranzas" ? "cobranzas" : "pasajeros";
       const salida = String(req.query.salida ?? "");
       let content;
       if (tipo === "pasajeros") {
-        const rows = bookingRows(
+        const rows = await bookingRows(
           salida ? "b.departure_id = ? AND b.status IN ('confirmada', 'completada')" : "b.status IN ('confirmada', 'completada')",
           salida ? [salida] : [],
         );
@@ -539,7 +546,7 @@ export function registerAdmin(app) {
           ]),
         ]);
       } else {
-        const rows = db
+        const rows = await db
           .prepare(
             `SELECT p.*, i.number AS cuota, b.first_name, b.last_name, b.email, b.package_id, b.departure_id
              FROM payments p JOIN installments i ON i.id = p.installment_id JOIN bookings b ON b.id = p.booking_id
@@ -559,7 +566,7 @@ export function registerAdmin(app) {
           }),
         ]);
       }
-      audit(`equipo:${admin.email}`, "reporte_descargado", { tipo, salida: salida || "todas" });
+      await audit(`equipo:${admin.email}`, "reporte_descargado", { tipo, salida: salida || "todas" });
       res.set("Content-Type", "text/csv; charset=utf-8");
       res.set("Content-Disposition", `attachment; filename="128bpm-${tipo}-${todayAR()}.csv"`);
       res.send(content);

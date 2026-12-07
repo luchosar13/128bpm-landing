@@ -9,7 +9,7 @@ export const PLAN_OPTIONS = [1, 3, 6, 9];
 // El viaje tiene que quedar pago 30 días antes de la salida (P-45, RN-16).
 export const PAY_DEADLINE_DAYS = 30;
 
-db.exec(`
+await db.exec(`
 CREATE TABLE IF NOT EXISTS packages (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -82,7 +82,7 @@ const SEED = [
   },
 ];
 
-if (db.prepare("SELECT COUNT(*) AS n FROM packages").get().n === 0) {
+if ((await db.prepare("SELECT COUNT(*) AS n FROM packages").get()).n === 0) {
   const now = nowIso();
   const insPkg = db.prepare(
     `INSERT INTO packages (id, name, nights, description, includes, price_usd_cents, featured, published, sort, created_at, updated_at)
@@ -91,10 +91,10 @@ if (db.prepare("SELECT COUNT(*) AS n FROM packages").get().n === 0) {
   const insDep = db.prepare(
     "INSERT INTO departures (id, package_id, date, return_date, seats, published, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
   );
-  SEED.forEach((p, i) => {
-    insPkg.run(p.id, p.name, p.nights, p.description, JSON.stringify(p.includes), p.priceUsd * 100, p.featured ? 1 : 0, i, now, now);
-    for (const [id, date, ret, seats] of p.departures) insDep.run(id, p.id, date, ret, seats, now, now);
-  });
+  for (const [i, p] of SEED.entries()) {
+    await insPkg.run(p.id, p.name, p.nights, p.description, JSON.stringify(p.includes), p.priceUsd * 100, p.featured ? 1 : 0, i, now, now);
+    for (const [id, date, ret, seats] of p.departures) await insDep.run(id, p.id, date, ret, seats, now, now);
+  }
 }
 
 function toPackage(r, deps) {
@@ -112,26 +112,40 @@ function toPackage(r, deps) {
   };
 }
 
+// El catálogo se guarda en memoria: solo cambia desde el panel (catalog-admin.js llama a
+// loadCatalog después de cada cambio), y así leerlo no requiere ir a la base.
+// Si se edita la base a mano (por ejemplo desde Turso), reiniciá el servidor.
+let catalog = [];
+
+export async function loadCatalog() {
+  const [pkgs, deps] = await Promise.all([
+    db.prepare("SELECT * FROM packages ORDER BY sort, created_at").all(),
+    db.prepare("SELECT * FROM departures ORDER BY date").all(),
+  ]);
+  catalog = pkgs.map((p) => toPackage(p, deps.filter((d) => d.package_id === p.id)));
+}
+await loadCatalog();
+
+const clone = (p) => structuredClone(p);
+
 // publishedOnly: lo que ve la web (paquetes y salidas publicados). Sin él: todo, para el panel y las reservas existentes.
 export function getPackages({ publishedOnly = false } = {}) {
-  const pkgs = db
-    .prepare(`SELECT * FROM packages ${publishedOnly ? "WHERE published = 1" : ""} ORDER BY sort, created_at`)
-    .all();
-  const depStmt = db.prepare(
-    `SELECT * FROM departures WHERE package_id = ? ${publishedOnly ? "AND published = 1" : ""} ORDER BY date`,
-  );
-  return pkgs.map((p) => toPackage(p, depStmt.all(p.id))).filter((p) => !publishedOnly || p.departures.length);
+  if (!publishedOnly) return catalog.map(clone);
+  return catalog
+    .filter((p) => p.published)
+    .map((p) => ({ ...clone(p), departures: clone(p).departures.filter((d) => d.published) }))
+    .filter((p) => p.departures.length);
 }
 
 export function getPackage(id) {
-  const r = db.prepare("SELECT * FROM packages WHERE id = ?").get(id);
-  return r ? toPackage(r, db.prepare("SELECT * FROM departures WHERE package_id = ? ORDER BY date").all(id)) : null;
+  const p = catalog.find((x) => x.id === id);
+  return p ? clone(p) : null;
 }
 
 export function findDeparture(departureId, { publishedOnly = false } = {}) {
-  const d = db.prepare("SELECT package_id, published FROM departures WHERE id = ?").get(departureId);
-  if (!d) return null;
-  const pkg = getPackage(d.package_id);
-  if (publishedOnly && (!d.published || !pkg.published)) return null;
-  return { pkg, dep: pkg.departures.find((x) => x.id === departureId) };
+  const pkg = catalog.find((p) => p.departures.some((d) => d.id === departureId));
+  if (!pkg) return null;
+  const dep = pkg.departures.find((d) => d.id === departureId);
+  if (publishedOnly && (!dep.published || !pkg.published)) return null;
+  return { pkg: clone(pkg), dep: { ...dep } };
 }

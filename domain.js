@@ -43,9 +43,9 @@ export function packageInfo(pkgId, depId) {
 }
 
 // Crea un enlace para definir la contraseña (7 días). Devuelve el token en claro, que solo va por email.
-export function createAccessToken(userId) {
+export async function createAccessToken(userId) {
   const token = randomToken();
-  db.prepare("INSERT INTO tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, 'activar', ?)").run(
+  await db.prepare("INSERT INTO tokens (token_hash, user_id, purpose, expires_at) VALUES (?, ?, 'activar', ?)").run(
     hashToken(token),
     userId,
     new Date(Date.now() + ACTIVATION_DAYS * 86_400_000).toISOString(),
@@ -57,9 +57,9 @@ export const accessLink = (token) => `${PUBLIC_BASE_URL}/cuenta.html?token=${tok
 
 // Enlace para pagar la próxima cuota de una reserva sin iniciar sesión (va en los recordatorios).
 // No fija la cuota ni el monto: al usarlo se cobra la próxima impaga con el dólar del momento.
-export function createPayLink(booking) {
+export async function createPayLink(booking) {
   const token = randomToken();
-  db.prepare("INSERT INTO tokens (token_hash, user_id, purpose, expires_at, booking_id) VALUES (?, ?, 'pagar', ?, ?)").run(
+  await db.prepare("INSERT INTO tokens (token_hash, user_id, purpose, expires_at, booking_id) VALUES (?, ?, 'pagar', ?, ?)").run(
     hashToken(token),
     booking.user_id,
     new Date(Date.now() + PAY_LINK_DAYS * 86_400_000).toISOString(),
@@ -69,55 +69,55 @@ export function createPayLink(booking) {
 }
 
 // Reserva de un enlace de pago vigente, o null.
-export function bookingFromPayLink(token) {
+export async function bookingFromPayLink(token) {
   if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
-  const row = db
+  const row = await db
     .prepare("SELECT booking_id FROM tokens WHERE token_hash = ? AND purpose = 'pagar' AND expires_at > ?")
     .get(hashToken(token), nowIso());
-  return row ? db.prepare("SELECT * FROM bookings WHERE id = ?").get(row.booking_id) : null;
+  return row ? await db.prepare("SELECT * FROM bookings WHERE id = ?").get(row.booking_id) : null;
 }
 
 // Marca una cuota como pagada y deja la reserva y la cuenta del viajero al día.
 // Se llama DENTRO de una transacción. Devuelve lo necesario para avisar por email.
-export function settleInstallment({ paymentId, installmentId, paidAt = nowIso() }) {
-  const inst = db.prepare("SELECT * FROM installments WHERE id = ?").get(installmentId);
-  db.prepare("UPDATE installments SET status = 'pagada', paid_at = ?, payment_id = ? WHERE id = ?").run(
+export async function settleInstallment({ paymentId, installmentId, paidAt = nowIso() }) {
+  const inst = await db.prepare("SELECT * FROM installments WHERE id = ?").get(installmentId);
+  await db.prepare("UPDATE installments SET status = 'pagada', paid_at = ?, payment_id = ? WHERE id = ?").run(
     paidAt,
     paymentId,
     inst.id,
   );
-  db.prepare("UPDATE payments SET paid_at = ? WHERE id = ?").run(paidAt, paymentId);
+  await db.prepare("UPDATE payments SET paid_at = ? WHERE id = ?").run(paidAt, paymentId);
 
-  const booking = db.prepare("SELECT * FROM bookings WHERE id = ?").get(inst.booking_id);
+  const booking = await db.prepare("SELECT * FROM bookings WHERE id = ?").get(inst.booking_id);
   if (booking.status === "vencida" || booking.status === "cancelada") {
     // Pagó después de que se liberó el cupo: se confirma igual y el equipo revisa el cupo.
-    audit("sistema", "alerta_pago_tras_vencimiento", { bookingId: booking.id, status: booking.status });
+    await audit("sistema", "alerta_pago_tras_vencimiento", { bookingId: booking.id, status: booking.status });
   }
-  const unpaid = db
-    .prepare("SELECT COUNT(*) AS n FROM installments WHERE booking_id = ? AND status != 'pagada'")
-    .get(booking.id).n;
+  const unpaid = (
+    await db.prepare("SELECT COUNT(*) AS n FROM installments WHERE booking_id = ? AND status != 'pagada'").get(booking.id)
+  ).n;
   const newStatus = unpaid === 0 ? "completada" : "confirmada";
 
   // La cuenta del viajero se crea con el primer pago aprobado.
-  let user = db.prepare("SELECT * FROM users WHERE email = ?").get(booking.email);
+  let user = await db.prepare("SELECT * FROM users WHERE email = ?").get(booking.email);
   if (!user) {
-    const info = db
+    const info = await db
       .prepare("INSERT INTO users (email, first_name, last_name, phone, created_at) VALUES (?, ?, ?, ?, ?)")
       .run(booking.email, booking.first_name, booking.last_name, booking.phone, nowIso());
-    user = db.prepare("SELECT * FROM users WHERE id = ?").get(info.lastInsertRowid);
-    audit("sistema", "cuenta_creada", { userId: user.id, bookingId: booking.id });
+    user = await db.prepare("SELECT * FROM users WHERE id = ?").get(info.lastInsertRowid);
+    await audit("sistema", "cuenta_creada", { userId: user.id, bookingId: booking.id });
   }
-  db.prepare("UPDATE bookings SET status = ?, user_id = ?, hold_expires_at = NULL WHERE id = ?").run(
+  await db.prepare("UPDATE bookings SET status = ?, user_id = ?, hold_expires_at = NULL WHERE id = ?").run(
     newStatus,
     user.id,
     booking.id,
   );
   // Otros intentos sin pagar de la misma persona y paquete dejan de retener lugar.
-  db.prepare(
+  await db.prepare(
     "UPDATE bookings SET status = 'vencida' WHERE email = ? AND package_id = ? AND status = 'pendiente_pago' AND id != ?",
   ).run(booking.email, booking.package_id, booking.id);
 
-  const activationToken = user.password_hash ? null : createAccessToken(user.id);
+  const activationToken = user.password_hash ? null : await createAccessToken(user.id);
   return { booking: { ...booking, status: newStatus, user_id: user.id }, inst, user, activationToken };
 }
 
@@ -162,7 +162,7 @@ export async function notifyPayment({ booking, inst, payment, user, activationTo
 }
 
 export async function sendAccessEmail(user) {
-  const token = createAccessToken(user.id);
+  const token = await createAccessToken(user.id);
   await sendMail({
     to: user.email,
     subject: "Tu acceso a 128BPM Trips",

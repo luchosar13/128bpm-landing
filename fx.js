@@ -9,7 +9,7 @@ const MAX_AGE_MS = Number(process.env.FX_MAX_AGE_HOURS ?? 72) * 3_600_000;
 
 let cache; // { sell, buy, source, sourceUpdatedAt, fetchedAt }
 
-function lastStored() {
+async function lastStored() {
   return db.prepare("SELECT * FROM fx_rates ORDER BY id DESC LIMIT 1").get();
 }
 
@@ -33,16 +33,16 @@ export async function getUsdRate() {
 
   try {
     const rate = { ...(await fetchRate()), fetchedAt: nowIso() };
-    db.prepare(
+    await db.prepare(
       "INSERT INTO fx_rates (source, buy, sell, source_updated_at, fetched_at) VALUES (?, ?, ?, ?, ?)",
     ).run(rate.source, rate.buy, rate.sell, rate.sourceUpdatedAt, rate.fetchedAt);
     cache = rate;
     return rate;
   } catch (err) {
-    const last = lastStored();
+    const last = await lastStored();
     if (last && Date.now() - Date.parse(last.fetched_at) < MAX_AGE_MS) {
       console.warn(`[fx] ${err.message}. Uso el último valor guardado (${last.sell}).`);
-      audit("sistema", "fx_fallback", { error: err.message, sell: last.sell, fetchedAt: last.fetched_at });
+      await audit("sistema", "fx_fallback", { error: err.message, sell: last.sell, fetchedAt: last.fetched_at });
       cache = {
         sell: last.sell,
         buy: last.buy,
@@ -52,7 +52,7 @@ export async function getUsdRate() {
       };
       return cache;
     }
-    audit("sistema", "fx_unavailable", { error: err.message });
+    await audit("sistema", "fx_unavailable", { error: err.message });
     throw new Error("No hay cotización del dólar disponible");
   }
 }

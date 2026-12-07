@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { getPackages, PLAN_OPTIONS, findDeparture } from "./catalog.js";
 import { buildSchedule, payDeadline, todayAR } from "./plan.js";
-import { db, tx, audit, nowIso, seatsTaken } from "./db.js";
+import { db, tx, audit, nowIso, seatsTaken, seatsTakenAll, dbLabel } from "./db.js";
 import { getUsdRate, usdCentsToArs } from "./fx.js";
 import {
   hashPassword,
@@ -117,7 +117,7 @@ async function createInstallmentPayment({ booking, installment, claimTokenHash =
   const paymentId = `pay_${crypto.randomUUID()}`;
   const pkg = packageInfo(booking.package_id, booking.departure_id);
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO payments (id, booking_id, installment_id, channel, currency, amount, amount_usd_cents,
        fx_rate, fx_source, fx_updated_at, status, claim_token_hash, created_at, expires_at)
      VALUES (?, ?, ?, 'mercadopago', 'ARS', ?, ?, ?, ?, ?, 'creado', ?, ?, ?)`,
@@ -170,13 +170,13 @@ async function createInstallmentPayment({ booking, installment, claimTokenHash =
         },
       },
     });
-    db.prepare("UPDATE payments SET mp_order_id = ?, checkout_url = ? WHERE id = ?").run(
+    await db.prepare("UPDATE payments SET mp_order_id = ?, checkout_url = ? WHERE id = ?").run(
       order.id,
       order.checkout_url,
       paymentId,
     );
-    db.prepare("UPDATE installments SET status = 'en_proceso' WHERE id = ? AND status = 'impaga'").run(installment.id);
-    audit("viajero", "pago_iniciado", {
+    await db.prepare("UPDATE installments SET status = 'en_proceso' WHERE id = ? AND status = 'impaga'").run(installment.id);
+    await audit("viajero", "pago_iniciado", {
       paymentId,
       bookingId: booking.id,
       cuota: installment.number,
@@ -188,7 +188,7 @@ async function createInstallmentPayment({ booking, installment, claimTokenHash =
     });
     return { paymentId, checkoutUrl: order.checkout_url, amountArs, rate };
   } catch (err) {
-    db.prepare("UPDATE payments SET status = 'error', status_detail = ? WHERE id = ?").run(err.message, paymentId);
+    await db.prepare("UPDATE payments SET status = 'error', status_detail = ? WHERE id = ?").run(err.message, paymentId);
     throw err;
   }
 }
@@ -196,60 +196,60 @@ async function createInstallmentPayment({ booking, installment, claimTokenHash =
 // Trae la orden de Mercado Pago y aplica su estado. Es idempotente: se puede llamar desde el
 // webhook, desde la página de resultado y desde la conciliación, y cada pago se acredita una sola vez.
 async function syncPayment(paymentId) {
-  const payment = db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId);
+  const payment = await db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId);
   if (!payment?.mp_order_id || payment.status !== "creado") return payment;
   const order = await mp(`/v1/orders/${payment.mp_order_id}`);
   if (order.external_reference !== payment.id) {
-    audit("sistema", "alerta_referencia_distinta", { paymentId, orderRef: order.external_reference });
+    await audit("sistema", "alerta_referencia_distinta", { paymentId, orderRef: order.external_reference });
     return payment;
   }
 
   if (order.status === "processed") {
     if (Number(order.total_amount) !== Number(payment.amount)) {
-      audit("sistema", "alerta_monto_distinto", { paymentId, esperado: payment.amount, recibido: order.total_amount });
+      await audit("sistema", "alerta_monto_distinto", { paymentId, esperado: payment.amount, recibido: order.total_amount });
       return payment;
     }
     await approvePayment(payment, order);
   } else if (["failed", "canceled", "expired"].includes(order.status)) {
-    tx(() => {
-      db.prepare("UPDATE payments SET status = ?, status_detail = ?, processed_at = ? WHERE id = ? AND status = 'creado'").run(
+    await tx(async () => {
+      await db.prepare("UPDATE payments SET status = ?, status_detail = ?, processed_at = ? WHERE id = ? AND status = 'creado'").run(
         order.status === "expired" ? "expirado" : "rechazado",
         order.status_detail ?? order.status,
         nowIso(),
         payment.id,
       );
-      db.prepare("UPDATE installments SET status = 'impaga' WHERE id = ? AND status = 'en_proceso'").run(payment.installment_id);
+      await db.prepare("UPDATE installments SET status = 'impaga' WHERE id = ? AND status = 'en_proceso'").run(payment.installment_id);
     });
-    audit("sistema", "pago_no_aprobado", { paymentId, status: order.status, detail: order.status_detail });
+    await audit("sistema", "pago_no_aprobado", { paymentId, status: order.status, detail: order.status_detail });
   } else if (order.status === "action_required" && payment.status_detail !== `action_required:${order.status_detail}`) {
     // No debería pasar en Checkout Pro: si una orden queda esperando una acción, que el equipo lo vea.
-    db.prepare("UPDATE payments SET status_detail = ? WHERE id = ?").run(`action_required:${order.status_detail}`, payment.id);
-    audit("sistema", "alerta_orden_requiere_accion", { paymentId, bookingId: payment.booking_id, detail: order.status_detail, mpOrderId: payment.mp_order_id });
+    await db.prepare("UPDATE payments SET status_detail = ? WHERE id = ?").run(`action_required:${order.status_detail}`, payment.id);
+    await audit("sistema", "alerta_orden_requiere_accion", { paymentId, bookingId: payment.booking_id, detail: order.status_detail, mpOrderId: payment.mp_order_id });
   }
-  return db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId);
+  return await db.prepare("SELECT * FROM payments WHERE id = ?").get(paymentId);
 }
 
 async function approvePayment(payment, order) {
   // payment se reasigna dentro de la transacción con las cuotas de tarjeta, para el comprobante.
-  const result = tx(() => {
-    const fresh = db.prepare("SELECT status FROM payments WHERE id = ?").get(payment.id);
+  const result = await tx(async () => {
+    const fresh = await db.prepare("SELECT status FROM payments WHERE id = ?").get(payment.id);
     if (fresh.status === "aprobado") return null; // ya procesado (RN-20)
 
     const cardInstallments = orderInstallments(order);
-    db.prepare(
+    await db.prepare(
       "UPDATE payments SET status = 'aprobado', status_detail = ?, processed_at = ?, card_installments = ? WHERE id = ?",
     ).run(order.status_detail ?? "accredited", nowIso(), cardInstallments, payment.id);
     payment = { ...payment, card_installments: cardInstallments };
-    const inst = db.prepare("SELECT * FROM installments WHERE id = ?").get(payment.installment_id);
+    const inst = await db.prepare("SELECT * FROM installments WHERE id = ?").get(payment.installment_id);
     if (inst.status === "pagada") {
       // Entró un segundo pago para una cuota ya paga: lo decide el equipo (P-62).
-      audit("sistema", "alerta_pago_duplicado", { paymentId: payment.id, cuota: inst.number, bookingId: inst.booking_id });
+      await audit("sistema", "alerta_pago_duplicado", { paymentId: payment.id, cuota: inst.number, bookingId: inst.booking_id });
       return null;
     }
-    const settled = settleInstallment({ paymentId: payment.id, installmentId: inst.id });
+    const settled = await settleInstallment({ paymentId: payment.id, installmentId: inst.id });
     if (settled.booking.payment_mode === "tarjeta")
-      db.prepare("UPDATE bookings SET card_installments = ? WHERE id = ?").run(cardInstallments, inst.booking_id);
-    audit("sistema", "pago_acreditado", {
+      await db.prepare("UPDATE bookings SET card_installments = ? WHERE id = ?").run(cardInstallments, inst.booking_id);
+    await audit("sistema", "pago_acreditado", {
       paymentId: payment.id,
       mpOrderId: payment.mp_order_id,
       bookingId: inst.booking_id,
@@ -267,11 +267,11 @@ async function approvePayment(payment, order) {
 // Si ya hay un pago abierto y vigente para esa cuota se reutiliza (mismo monto y cotización);
 // si no, se crea uno nuevo con el dólar del momento (P-12).
 async function payNextInstallment(booking) {
-  const inst = db
+  const inst = await db
     .prepare("SELECT * FROM installments WHERE booking_id = ? AND status != 'pagada' ORDER BY number LIMIT 1")
     .get(booking.id);
   if (!inst) return null;
-  const open = db
+  const open = await db
     .prepare("SELECT * FROM payments WHERE installment_id = ? AND status = 'creado' AND expires_at > ? ORDER BY created_at DESC LIMIT 1")
     .get(inst.id, minutesFromNow(5));
   if (open?.checkout_url) return { paymentId: open.id, checkoutUrl: open.checkout_url };
@@ -280,19 +280,19 @@ async function payNextInstallment(booking) {
 }
 
 // Libera cupos de reservas que no pagaron la cuota 1 a tiempo.
-function expireHolds() {
-  const expired = db
+async function expireHolds() {
+  const expired = await db
     .prepare("SELECT id FROM bookings WHERE status = 'pendiente_pago' AND hold_expires_at <= ?")
     .all(nowIso());
   for (const { id } of expired) {
-    db.prepare("UPDATE bookings SET status = 'vencida' WHERE id = ? AND status = 'pendiente_pago'").run(id);
-    audit("sistema", "reserva_vencida", { bookingId: id });
+    await db.prepare("UPDATE bookings SET status = 'vencida' WHERE id = ? AND status = 'pendiente_pago'").run(id);
+    await audit("sistema", "reserva_vencida", { bookingId: id });
   }
 }
 
 // Conciliación: revisa los pagos iniciados que todavía no tienen resultado (RN-20).
 async function reconcile() {
-  const pending = db
+  const pending = await db
     .prepare("SELECT id FROM payments WHERE status = 'creado' AND mp_order_id IS NOT NULL AND created_at > ?")
     .all(new Date(Date.now() - 3 * 86_400_000).toISOString());
   for (const { id } of pending) {
@@ -310,9 +310,9 @@ app.use(express.static(fileURLToPath(new URL("./public", import.meta.url)), { ex
 const ip = (req) => req.ip ?? "?";
 
 // Health check de Render: responde 200 si el proceso y la base andan.
-app.get("/healthz", (_req, res) => {
+app.get("/healthz", async (_req, res) => {
   try {
-    db.prepare("SELECT 1").get();
+    await db.prepare("SELECT 1").get();
     res.json({ ok: true });
   } catch {
     res.status(503).json({ ok: false });
@@ -321,6 +321,7 @@ app.get("/healthz", (_req, res) => {
 
 // Catálogo con cupos, planes posibles y la cotización actual para mostrar el monto estimado en pesos.
 app.get("/api/catalog", async (_req, res) => {
+  const taken = await seatsTakenAll();
   let rate = null;
   try {
     rate = await getUsdRate();
@@ -345,7 +346,7 @@ app.get("/api/catalog", async (_req, res) => {
       featured: !!pkg.featured,
       priceUsd: pkg.priceUsd,
       departures: pkg.departures.map((dep) => {
-        const left = Math.max(0, dep.seats - seatsTaken(dep.id));
+        const left = Math.max(0, dep.seats - (taken.get(dep.id) ?? 0));
         return {
           id: dep.id,
           date: dep.date,
@@ -412,36 +413,36 @@ app.post("/api/reservas", async (req, res) => {
   const claimToken = randomToken();
   let booking, firstInstallment;
   try {
-    ({ booking, firstInstallment } = tx(() => {
+    ({ booking, firstInstallment } = await tx(async () => {
       // Si la misma persona tenía un intento sin pagar del mismo paquete, se reemplaza por este.
-      db.prepare(
+      await db.prepare(
         "UPDATE bookings SET status = 'vencida' WHERE email = ? AND package_id = ? AND status = 'pendiente_pago'",
       ).run(email, pkg.id);
 
-      const active = db
+      const active = await db
         .prepare("SELECT id FROM bookings WHERE email = ? AND package_id = ? AND status IN ('confirmada', 'completada')")
         .get(email, pkg.id);
       if (active) throw Object.assign(new Error("duplicada"), { code: "DUP", bookingId: active.id });
 
-      if (seatsTaken(dep.id) >= dep.seats) throw Object.assign(new Error("agotada"), { code: "SOLD_OUT" });
+      if ((await seatsTaken(dep.id)) >= dep.seats) throw Object.assign(new Error("agotada"), { code: "SOLD_OUT" });
 
       const id = bookingCode();
       const now = nowIso();
-      db.prepare(
+      await db.prepare(
         `INSERT INTO bookings (id, email, first_name, last_name, phone, package_id, departure_id, plan_count,
            price_usd_cents, status, hold_expires_at, terms_version, terms_accepted_at, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pendiente_pago', ?, ?, ?, ?)`,
       ).run(id, email, nombre, apellido, telefono, pkg.id, dep.id, cuotas, Math.round(pkg.priceUsd * 100),
         minutesFromNow(PAYMENT_WINDOW_MIN), TERMS_VERSION, now, now);
-      if (tarjeta) db.prepare("UPDATE bookings SET payment_mode = 'tarjeta' WHERE id = ?").run(id);
+      if (tarjeta) await db.prepare("UPDATE bookings SET payment_mode = 'tarjeta' WHERE id = ?").run(id);
       const ins = db.prepare(
         "INSERT INTO installments (booking_id, number, amount_usd_cents, due_date) VALUES (?, ?, ?, ?)",
       );
-      for (const s of schedule) ins.run(id, s.number, s.amountUsdCents, s.dueDate);
-      audit("viajero", "reserva_creada", { bookingId: id, email, departure: dep.id, cuotas: tarjeta ? "tarjeta" : cuotas, ip: ip(req) });
+      for (const s of schedule) await ins.run(id, s.number, s.amountUsdCents, s.dueDate);
+      await audit("viajero", "reserva_creada", { bookingId: id, email, departure: dep.id, cuotas: tarjeta ? "tarjeta" : cuotas, ip: ip(req) });
       return {
-        booking: db.prepare("SELECT * FROM bookings WHERE id = ?").get(id),
-        firstInstallment: db.prepare("SELECT * FROM installments WHERE booking_id = ? AND number = 1").get(id),
+        booking: await db.prepare("SELECT * FROM bookings WHERE id = ?").get(id),
+        firstInstallment: await db.prepare("SELECT * FROM installments WHERE booking_id = ? AND number = 1").get(id),
       };
     }));
   } catch (err) {
@@ -467,7 +468,7 @@ app.post("/api/reservas", async (req, res) => {
     res.json({ bookingId: booking.id, paymentId: pay.paymentId, checkoutUrl: pay.checkoutUrl });
   } catch (err) {
     console.error(err.message, JSON.stringify(err.details ?? ""));
-    db.prepare("UPDATE bookings SET status = 'vencida' WHERE id = ?").run(booking.id);
+    await db.prepare("UPDATE bookings SET status = 'vencida' WHERE id = ?").run(booking.id);
     res.status(502).json({ error: "No pudimos iniciar el pago. Probá de nuevo en unos minutos." });
   }
 });
@@ -480,13 +481,13 @@ app.get("/api/pagos/:id", async (req, res) => {
     payment = await syncPayment(req.params.id);
   } catch (err) {
     console.error(err.message, JSON.stringify(err.details ?? ""));
-    payment = db.prepare("SELECT * FROM payments WHERE id = ?").get(req.params.id);
+    payment = await db.prepare("SELECT * FROM payments WHERE id = ?").get(req.params.id);
   }
   if (!payment) return res.status(404).json({ error: "Pago no encontrado" });
 
-  const booking = db.prepare("SELECT * FROM bookings WHERE id = ?").get(payment.booking_id);
-  const inst = db.prepare("SELECT number, amount_usd_cents FROM installments WHERE id = ?").get(payment.installment_id);
-  const user = booking.user_id ? db.prepare("SELECT password_hash FROM users WHERE id = ?").get(booking.user_id) : null;
+  const booking = await db.prepare("SELECT * FROM bookings WHERE id = ?").get(payment.booking_id);
+  const inst = await db.prepare("SELECT number, amount_usd_cents FROM installments WHERE id = ?").get(payment.installment_id);
+  const user = booking.user_id ? await db.prepare("SELECT password_hash FROM users WHERE id = ?").get(booking.user_id) : null;
   const claim = parseCookies(req).claim;
   const ownsClaim = !!claim && !!payment.claim_token_hash && hashToken(claim) === payment.claim_token_hash;
   const viewerId = sessionUserId(req);
@@ -529,18 +530,18 @@ app.post("/api/cuenta/activar", async (req, res) => {
 
   let userId;
   if (token) {
-    const row = db.prepare("SELECT * FROM tokens WHERE token_hash = ? AND purpose = 'activar'").get(hashToken(String(token)));
+    const row = await db.prepare("SELECT * FROM tokens WHERE token_hash = ? AND purpose = 'activar'").get(hashToken(String(token)));
     if (!row || row.used_at || row.expires_at < nowIso())
       return res.status(400).json({ error: "El enlace venció o ya se usó. Pedí uno nuevo.", expired: true });
     userId = row.user_id;
-    db.prepare("UPDATE tokens SET used_at = ? WHERE token_hash = ?").run(nowIso(), row.token_hash);
+    await db.prepare("UPDATE tokens SET used_at = ? WHERE token_hash = ?").run(nowIso(), row.token_hash);
   } else if (paymentId) {
     const claim = parseCookies(req).claim;
-    const payment = db.prepare("SELECT * FROM payments WHERE id = ?").get(String(paymentId));
+    const payment = await db.prepare("SELECT * FROM payments WHERE id = ?").get(String(paymentId));
     if (!claim || !payment || payment.status !== "aprobado" || hashToken(claim) !== payment.claim_token_hash)
       return res.status(403).json({ error: "No pudimos validar el pago. Usá el enlace que te enviamos por email." });
-    const booking = db.prepare("SELECT user_id FROM bookings WHERE id = ?").get(payment.booking_id);
-    const user = db.prepare("SELECT * FROM users WHERE id = ?").get(booking.user_id);
+    const booking = await db.prepare("SELECT user_id FROM bookings WHERE id = ?").get(payment.booking_id);
+    const user = await db.prepare("SELECT * FROM users WHERE id = ?").get(booking.user_id);
     if (user.password_hash) return res.status(409).json({ error: "Tu cuenta ya tiene contraseña. Iniciá sesión." });
     userId = user.id;
     res.clearCookie("claim", { path: "/" });
@@ -548,12 +549,12 @@ app.post("/api/cuenta/activar", async (req, res) => {
     return res.status(400).json({ error: "Falta el enlace de activación." });
   }
 
-  db.prepare("UPDATE users SET password_hash = ?, activated_at = COALESCE(activated_at, ?) WHERE id = ?").run(
+  await db.prepare("UPDATE users SET password_hash = ?, activated_at = COALESCE(activated_at, ?) WHERE id = ?").run(
     await hashPassword(password),
     nowIso(),
     userId,
   );
-  audit("viajero", "contrasena_definida", { userId });
+  await audit("viajero", "contrasena_definida", { userId });
   startSession(res, userId);
   res.json({ ok: true });
 });
@@ -562,7 +563,7 @@ app.post("/api/cuenta/activar", async (req, res) => {
 app.post("/api/cuenta/enlace", async (req, res) => {
   const email = String(req.body?.email ?? "").trim().toLowerCase();
   if (!rateLimit(`enlace:${ip(req)}`, 5, 900_000)) return res.status(429).json({ error: "Demasiados intentos." });
-  const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
+  const user = await db.prepare("SELECT * FROM users WHERE email = ?").get(email);
   if (user) await sendAccessEmail(user);
   res.json({ ok: true });
 });
@@ -572,7 +573,7 @@ app.post("/api/login", async (req, res) => {
   const password = String(req.body?.password ?? "");
   if (!rateLimit(`login:${ip(req)}:${email}`, 8, 900_000))
     return res.status(429).json({ error: "Demasiados intentos. Esperá 15 minutos." });
-  const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
+  const user = await db.prepare("SELECT * FROM users WHERE email = ?").get(email);
   if (!user || !(await verifyPassword(password, user.password_hash)))
     return res.status(401).json({ error: "Email o contraseña incorrectos." });
   startSession(res, user.id);
@@ -584,9 +585,9 @@ app.post("/api/logout", (_req, res) => {
   res.json({ ok: true });
 });
 
-function requireUser(req, res) {
+async function requireUser(req, res) {
   const id = sessionUserId(req);
-  const user = id && db.prepare("SELECT * FROM users WHERE id = ?").get(id);
+  const user = id && await db.prepare("SELECT * FROM users WHERE id = ?").get(id);
   if (!user) {
     res.status(401).json({ error: "Iniciá sesión." });
     return null;
@@ -596,10 +597,10 @@ function requireUser(req, res) {
 
 // Perfil del viajero: sus reservas, el paquete y las cuotas con lo pagado en pesos.
 app.get("/api/me", async (req, res) => {
-  const user = requireUser(req, res);
+  const user = await requireUser(req, res);
   if (!user) return;
   // Actualiza pagos que quedaron en proceso antes de mostrarlos.
-  const pendingPays = db
+  const pendingPays = await db
     .prepare(
       "SELECT p.id FROM payments p JOIN bookings b ON b.id = p.booking_id WHERE b.user_id = ? AND p.status = 'creado' AND p.mp_order_id IS NOT NULL",
     )
@@ -611,19 +612,19 @@ app.get("/api/me", async (req, res) => {
     rate = await getUsdRate();
   } catch {}
 
-  const bookings = db
+  const rows = await db
     .prepare("SELECT * FROM bookings WHERE user_id = ? AND status IN ('confirmada', 'completada') ORDER BY created_at DESC")
-    .all(user.id)
-    .map((b) => {
-      const installments = db
-        .prepare(
+    .all(user.id);
+  const bookings = await Promise.all(
+    rows.map(async (b) => {
+      const installments = (
+        await db.prepare(
           `SELECT i.number, i.amount_usd_cents, i.due_date, i.status, i.paid_at,
                   p.amount AS paid_ars, p.fx_rate, p.fx_source, p.channel, p.currency
            FROM installments i LEFT JOIN payments p ON p.id = i.payment_id
            WHERE i.booking_id = ? ORDER BY i.number`,
-        )
-        .all(b.id)
-        .map((i) => ({
+        ).all(b.id)
+      ).map((i) => ({
           number: i.number,
           usd: usd(i.amount_usd_cents),
           dueDate: i.due_date,
@@ -648,7 +649,8 @@ app.get("/api/me", async (req, res) => {
         ...packageInfo(b.package_id, b.departure_id),
         installments,
       };
-    });
+    }),
+  );
 
   res.json({
     user: { firstName: user.first_name, lastName: user.last_name, email: user.email, phone: user.phone },
@@ -659,9 +661,9 @@ app.get("/api/me", async (req, res) => {
 
 // Paga la próxima cuota impaga de una reserva, en pesos al BNA del momento (P-12).
 app.post("/api/cuotas/pagar", async (req, res) => {
-  const user = requireUser(req, res);
+  const user = await requireUser(req, res);
   if (!user) return;
-  const booking = db
+  const booking = await db
     .prepare("SELECT * FROM bookings WHERE id = ? AND user_id = ? AND status = 'confirmada'")
     .get(String(req.body?.bookingId ?? ""), user.id);
   if (!booking) return res.status(404).json({ error: "No encontramos una reserva con cuotas pendientes." });
@@ -681,14 +683,14 @@ app.post("/api/cuotas/pagar", async (req, res) => {
 // correo abren los enlaces solos): el cobro se crea recién con el POST, al tocar "Pagar".
 app.get("/api/pagar-enlace", async (req, res) => {
   if (!rateLimit(`enlace-pago:${ip(req)}`, 60, 900_000)) return res.status(429).json({ error: "Demasiados intentos." });
-  const booking = bookingFromPayLink(req.query.t);
+  const booking = await bookingFromPayLink(req.query.t);
   if (!booking) return res.status(410).json({ error: "El enlace venció o no es válido.", expired: true });
   const pkg = packageInfo(booking.package_id, booking.departure_id);
   const base = { bookingId: booking.id, firstName: booking.first_name, packageName: pkg.packageName, departureDate: pkg.departureDate };
   if (booking.status === "completada") return res.json({ ...base, state: "completada" });
   if (booking.status !== "confirmada") return res.json({ ...base, state: "inactiva" });
 
-  const inst = db
+  const inst = await db
     .prepare("SELECT * FROM installments WHERE booking_id = ? AND status != 'pagada' ORDER BY number LIMIT 1")
     .get(booking.id);
   let rate = null;
@@ -710,7 +712,7 @@ app.get("/api/pagar-enlace", async (req, res) => {
 
 app.post("/api/pagar-enlace", async (req, res) => {
   if (!rateLimit(`enlace-pago:${ip(req)}`, 60, 900_000)) return res.status(429).json({ error: "Demasiados intentos." });
-  const booking = bookingFromPayLink(req.body?.t);
+  const booking = await bookingFromPayLink(req.body?.t);
   if (!booking) return res.status(410).json({ error: "El enlace venció o no es válido.", expired: true });
   if (booking.status !== "confirmada") return res.status(409).json({ error: "Esta reserva no tiene cuotas pendientes." });
   try {
@@ -747,15 +749,15 @@ app.post("/webhooks/mercadopago", async (req, res) => {
   const valid = isValidSignature(req);
   console.log(`[webhook] ${nowIso()} type=${req.body?.type} action=${req.body?.action} id=${req.body?.data?.id} firma=${valid ? "ok" : "INVÁLIDA"}`);
   if (!valid) {
-    audit("sistema", "alerta_firma_invalida", { dataId: req.body?.data?.id });
+    await audit("sistema", "alerta_firma_invalida", { dataId: req.body?.data?.id });
     return res.sendStatus(401);
   }
   res.sendStatus(200);
   const orderId = req.body?.data?.id;
   if (req.body?.type !== "order" || !orderId) return;
-  const payment = db.prepare("SELECT id, booking_id FROM payments WHERE mp_order_id = ?").get(String(orderId));
+  const payment = await db.prepare("SELECT id, booking_id FROM payments WHERE mp_order_id = ?").get(String(orderId));
   if (!payment) return console.warn("Webhook de una order desconocida:", orderId);
-  audit("sistema", "notificacion_mp", { paymentId: payment.id, bookingId: payment.booking_id, mpOrderId: orderId, action: req.body?.action, firmaValidada: !!MP_WEBHOOK_SECRET });
+  await audit("sistema", "notificacion_mp", { paymentId: payment.id, bookingId: payment.booking_id, mpOrderId: orderId, action: req.body?.action, firmaValidada: !!MP_WEBHOOK_SECRET });
   try {
     await syncPayment(payment.id);
   } catch (err) {
@@ -776,7 +778,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Error inesperado. Probá de nuevo." });
 });
 
-setInterval(expireHolds, 60_000).unref();
+setInterval(() => expireHolds().catch((e) => console.error("[vencimientos]", e.message)), 60_000).unref();
 setInterval(() => reconcile().catch(() => {}), 15 * 60_000).unref();
 const runReminders = () => sendDueReminders().catch((e) => console.error("[recordatorios]", e.message));
 setInterval(runReminders, 30 * 60_000).unref();
@@ -788,19 +790,20 @@ async function ensureEnvAdmin() {
   const password = process.env.ADMIN_PASSWORD;
   if (!email || !password) return;
   if (password.length < 12) return console.error("[panel] ADMIN_PASSWORD tiene que tener al menos 12 caracteres.");
-  if (db.prepare("SELECT 1 FROM admins WHERE email = ?").get(email)) return;
-  db.prepare("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)").run(
+  if (await db.prepare("SELECT 1 FROM admins WHERE email = ?").get(email)) return;
+  await db.prepare("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)").run(
     email, process.env.ADMIN_NAME?.trim() || "Equipo 128BPM", await hashPassword(password), nowIso(),
   );
-  audit("sistema", "equipo_alta", { email, origen: "ADMIN_EMAIL" });
+  await audit("sistema", "equipo_alta", { email, origen: "ADMIN_EMAIL" });
   console.log(`[panel] Usuario ${email} creado desde ADMIN_EMAIL.`);
 }
 
 const server = app.listen(Number(PORT), () => {
   console.log(`128BPM Trips en http://localhost:${PORT}`);
+  console.log(`Base de datos: ${dbLabel}`);
   if (!MP_WEBHOOK_SECRET) console.warn("Sin MP_WEBHOOK_SECRET: las notificaciones no se validan (solo para desarrollo).");
   ensureEnvAdmin().catch((e) => console.error("[panel]", e.message));
-  expireHolds();
+  expireHolds().catch((e) => console.error("[vencimientos]", e.message));
   runReminders();
   getNotAllowedTypes().catch((e) => console.error("No se pudieron leer los medios de pago:", e.message));
   getUsdRate()

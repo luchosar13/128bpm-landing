@@ -22,7 +22,7 @@ function hourAR(now = new Date()) {
 
 // Próxima cuota impaga (en orden, P-54) de cada reserva confirmada, si ya venció o vence hoy.
 // Las que tienen un pago de Mercado Pago en curso (en_proceso) se revisan en la próxima pasada.
-function dueInstallments(today) {
+async function dueInstallments(today) {
   return db
     .prepare(
       `SELECT b.*, i.id AS inst_id, i.number, i.amount_usd_cents, i.due_date
@@ -68,7 +68,7 @@ export async function sendDueReminders({ now = new Date(), force = false } = {})
   if (!force && hourAR(now) < SEND_FROM_HOUR) return 0;
   const today = todayAR(now);
   const lateBefore = addDays(today, -LATE_DAYS); // mismo criterio que "Con atraso" en el panel
-  const rows = dueInstallments(today);
+  const rows = await dueInstallments(today);
   if (!rows.length) return 0;
 
   let rate = null;
@@ -82,8 +82,8 @@ export async function sendDueReminders({ now = new Date(), force = false } = {})
   for (const row of rows) {
     const kind = row.due_date < lateBefore ? "atraso" : "vencimiento";
     // Se registra antes de enviar: si dos procesos corren a la vez, solo uno lo manda.
-    const link = tx(() => {
-      const ins = db
+    const link = await tx(async () => {
+      const ins = await db
         .prepare("INSERT OR IGNORE INTO reminders (installment_id, kind, sent_at) VALUES (?, ?, ?)")
         .run(row.inst_id, kind, nowIso());
       return ins.changes ? createPayLink(row) : null;
@@ -97,7 +97,7 @@ export async function sendDueReminders({ now = new Date(), force = false } = {})
           : `Hoy vence tu cuota ${row.number} · reserva ${row.id}`,
       text: reminderText({ row, kind, link, rate }),
     });
-    audit("sistema", "recordatorio_enviado", { bookingId: row.id, cuota: row.number, tipo: kind });
+    await audit("sistema", "recordatorio_enviado", { bookingId: row.id, cuota: row.number, tipo: kind });
     sent++;
   }
   return sent;

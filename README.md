@@ -7,42 +7,39 @@ El viaje se cotiza en **dólares** y se paga de una de dos formas:
 
 ## Estructura y deploy
 
-- `server.js` y los módulos de la raíz: servidor Express (API, webhook de Mercado Pago, panel, recordatorios). Base SQLite en `data/` (no se sube al repo).
+- `server.js` y los módulos de la raíz: servidor Express (API, webhook de Mercado Pago, panel, recordatorios). Base SQLite local en `data/` (no se sube al repo) o en Turso.
 - `public/`: lo que ve el navegador. `index.html` es la landing (diseño ES/EN, animación a 128 BPM) y `app.js` le carga los paquetes, la cotización y el formulario de reserva desde la API. `cuenta`, `pagar`, `resultado` y `panel` son las páginas internas.
-- **Render** (`render.yaml`): el sitio completo (servidor, API, panel), con un disco persistente para la base. Ver "Deploy en Render".
+- **Render** (`render.yaml`): el sitio completo (servidor, API, panel), con la base en Turso. Ver "Deploy en Render".
 - **Vercel** (`vercel.json`): publica solo `public/` como sitio estático. Ahí la landing se ve, pero no cargan los paquetes ni funcionan la reserva, la cuenta ni el panel.
 - Decisiones de producto: `docs/adr/`.
 
+## Base de datos
+
+El servidor usa el cliente de [Turso](https://turso.tech) (libSQL, compatible con SQLite):
+
+- **Sin `TURSO_DATABASE_URL`**: un archivo SQLite local en `DB_PATH` (`data/128bpm.db`). Es lo de siempre para desarrollar.
+- **Con `TURSO_DATABASE_URL` y `TURSO_AUTH_TOKEN`**: la base en Turso. Las tablas y el catálogo de ejemplo se crean solos la primera vez.
+
+Las escrituras se hacen de a una dentro del servidor (así dos personas no pueden quedarse con el último lugar), por eso tiene que correr **una sola instancia**. El catálogo se guarda en memoria y se recarga con cada cambio del panel: si editás paquetes o salidas directamente en la base, reiniciá el servidor.
+
+Para subir una base local a Turso: Turso > Create Database > *Upload SQLite File* (antes cerrá el servidor para que el archivo quede completo).
+
 ## Deploy en Render (pruebas, plan gratuito)
 
-El repo trae un blueprint (`render.yaml`) con un servicio web Node **gratuito** en Virginia. Cada push a `main` se despliega solo. Es para pruebas:
+El repo trae un blueprint (`render.yaml`): un servicio web Node **gratuito** en Virginia, con la base en Turso (`128bpm-pruebas`, también en Virginia). Cada push a `main` se despliega solo.
 
-- **La base se borra** en cada deploy, reinicio o cuando el servicio se duerme (después de ~15 minutos sin visitas). Vuelve a arrancar con el catálogo de ejemplo de `catalog.js`. No sirve para guardar reservas reales.
-- La primera visita después de dormirse tarda casi un minuto. Mientras duerme no corren las tareas automáticas.
+- El servicio se duerme después de ~15 minutos sin visitas: la primera visita tarda casi un minuto, y mientras duerme no corren las tareas automáticas (vencimiento de lugares, conciliación, recordatorios). Corren apenas se despierta.
 - No hay Shell: el usuario del panel se crea solo al arrancar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
 
 Pasos:
 
-1. En Render: **New > Blueprint**, elegí el repo `128bpm-landing` y confirmá.
-2. Completá los valores que pide: `MP_ACCESS_TOKEN` (el de **prueba**), `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 12 caracteres) para entrar al panel. `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` y `TEAM_EMAIL` pueden quedar vacíos; sin Resend los emails (por ejemplo el enlace para crear la contraseña) solo aparecen en **Logs**. `SESSION_SECRET` se genera solo.
-3. Cuando termine el deploy, abrí `https://<servicio>.onrender.com/healthz`: tiene que responder `{"ok":true}`.
-4. En Mercado Pago (*Tu app > Webhooks*, modo prueba), cargá `https://<servicio>.onrender.com/webhooks/mercadopago` con el evento "Order (Mercado Pago)" y copiá la clave en `MP_WEBHOOK_SECRET` (Render > Environment). Guardar reinicia el servicio (y borra la base).
+1. En Turso, entrá a la base `128bpm-pruebas` y tocá **Create Token** (permiso de lectura y escritura). Copiá el token.
+2. En Render: **New > Blueprint**, elegí el repo `128bpm-landing` y confirmá.
+3. Completá los valores que pide: `TURSO_AUTH_TOKEN` (el del paso 1), `MP_ACCESS_TOKEN` (el de **prueba**), `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 12 caracteres). `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` y `TEAM_EMAIL` pueden quedar vacíos; sin Resend los emails (por ejemplo el enlace para crear la contraseña) solo aparecen en **Logs**. `SESSION_SECRET` se genera solo.
+4. Cuando termine el deploy, abrí `https://<servicio>.onrender.com/healthz`: tiene que responder `{"ok":true}`. En Logs tiene que decir `Base de datos: Turso …`.
+5. En Mercado Pago (*Tu app > Webhooks*, modo prueba), cargá `https://<servicio>.onrender.com/webhooks/mercadopago` con el evento "Order (Mercado Pago)" y copiá la clave en `MP_WEBHOOK_SECRET` (Render > Environment).
 
-### Pasar a producción
-
-En `render.yaml`: `plan: 0.5c-512mb` (o superior), un disco y la base dentro de él:
-
-```yaml
-    disk:
-      name: datos
-      mountPath: /var/data
-      sizeGB: 1
-    envVars:
-      - key: DB_PATH
-        value: /var/data/128bpm.db
-```
-
-Con disco cada deploy corta el sitio unos segundos y no se puede tener más de una instancia. Render guarda una copia del disco por día durante 7 días. Si conectás un dominio propio, definí `PUBLIC_BASE_URL=https://tu-dominio` y actualizá el webhook. Los secretos que se agregan a `render.yaml` después de crear el servicio hay que cargarlos a mano en Environment.
+Si conectás un dominio propio, definí `PUBLIC_BASE_URL=https://tu-dominio` y actualizá el webhook. Los secretos que se agregan a `render.yaml` después de crear el servicio hay que cargarlos a mano en Environment.
 
 ## Correr
 
@@ -54,7 +51,7 @@ npm run dev            # http://localhost:3000
 
 Si el proyecto está en un disco de Windows abierto desde WSL (`/mnt/c`, `/mnt/d`…), `npm run dev` no detecta los cambios de archivos: reiniciá el servidor a mano después de editar.
 
-Requiere Node 22.5 o superior (usa el SQLite que trae Node). La base se crea sola en `data/128bpm.db`.
+Requiere Node 22.13 o superior. Sin Turso configurado, la base se crea sola en `data/128bpm.db` (ver "Base de datos").
 
 ## Flujo del cliente
 
