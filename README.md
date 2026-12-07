@@ -10,7 +10,6 @@ El viaje se cotiza en **dólares** y se paga de una de dos formas:
 - `server.js` y los módulos de la raíz: servidor Express (API, webhook de Mercado Pago, panel, recordatorios). Base SQLite local en `data/` (no se sube al repo) o en Turso.
 - `public/`: lo que ve el navegador. `index.html` es la landing (diseño ES/EN, animación a 128 BPM) y `app.js` le carga los paquetes, la cotización y el formulario de reserva desde la API. `cuenta`, `pagar`, `resultado` y `panel` son las páginas internas.
 - **Render** (`render.yaml`): el sitio completo (servidor, API, panel), con la base en Turso. Ver "Deploy en Render".
-- **Vercel** (`vercel.json`): publica solo `public/` como sitio estático. Ahí la landing se ve, pero no cargan los paquetes ni funcionan la reserva, la cuenta ni el panel.
 - Decisiones de producto: `docs/adr/`.
 
 ## Base de datos
