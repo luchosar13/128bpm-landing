@@ -13,23 +13,36 @@ El viaje se cotiza en **dólares** y se paga de una de dos formas:
 - **Vercel** (`vercel.json`): publica solo `public/` como sitio estático. Ahí la landing se ve, pero no cargan los paquetes ni funcionan la reserva, la cuenta ni el panel.
 - Decisiones de producto: `docs/adr/`.
 
-## Deploy en Render
+## Deploy en Render (pruebas, plan gratuito)
 
-El repo trae un blueprint (`render.yaml`): un servicio web Node en Virginia, plan `0.5c-512mb` (el free no admite discos), con un disco de 1 GB en `/var/data` donde vive la base. Cada push a `main` se despliega solo.
+El repo trae un blueprint (`render.yaml`) con un servicio web Node **gratuito** en Virginia. Cada push a `main` se despliega solo. Es para pruebas:
+
+- **La base se borra** en cada deploy, reinicio o cuando el servicio se duerme (después de ~15 minutos sin visitas). Vuelve a arrancar con el catálogo de ejemplo de `catalog.js`. No sirve para guardar reservas reales.
+- La primera visita después de dormirse tarda casi un minuto. Mientras duerme no corren las tareas automáticas.
+- No hay Shell: el usuario del panel se crea solo al arrancar, con `ADMIN_EMAIL` y `ADMIN_PASSWORD`.
+
+Pasos:
 
 1. En Render: **New > Blueprint**, elegí el repo `128bpm-landing` y confirmá.
-2. Render pide los secretos: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` y `TEAM_EMAIL`. `SESSION_SECRET` se genera solo. Usá primero las credenciales de **prueba** de Mercado Pago.
+2. Completá los valores que pide: `MP_ACCESS_TOKEN` (el de **prueba**), `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 12 caracteres) para entrar al panel. `MP_WEBHOOK_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` y `TEAM_EMAIL` pueden quedar vacíos; sin Resend los emails (por ejemplo el enlace para crear la contraseña) solo aparecen en **Logs**. `SESSION_SECRET` se genera solo.
 3. Cuando termine el deploy, abrí `https://<servicio>.onrender.com/healthz`: tiene que responder `{"ok":true}`.
-4. En Mercado Pago (*Tu app > Webhooks*), cargá `https://<servicio>.onrender.com/webhooks/mercadopago` con el evento "Order (Mercado Pago)" y copiá la clave en `MP_WEBHOOK_SECRET` (Render > Environment). Guardar reinicia el servicio.
-5. Creá los usuarios del panel desde **Shell** en Render: `npm run admin -- crear equipo@tu-dominio.com "Nombre Apellido"`.
-6. La base arranca vacía, con el catálogo de ejemplo de `catalog.js`: ajustá paquetes, fechas y cupos desde el panel. Las reservas de prueba de tu compu no se suben.
+4. En Mercado Pago (*Tu app > Webhooks*, modo prueba), cargá `https://<servicio>.onrender.com/webhooks/mercadopago` con el evento "Order (Mercado Pago)" y copiá la clave en `MP_WEBHOOK_SECRET` (Render > Environment). Guardar reinicia el servicio (y borra la base).
 
-A tener en cuenta:
+### Pasar a producción
 
-- Sin `PUBLIC_BASE_URL` se usa la URL `.onrender.com` del servicio. Si conectás un dominio propio, definí `PUBLIC_BASE_URL=https://tu-dominio` y actualizá el webhook.
-- Con disco, cada deploy corta el sitio unos segundos (Render apaga la versión anterior antes de levantar la nueva) y el servicio no puede tener más de una instancia.
-- Render saca una copia del disco por día y la guarda 7 días (Disks > Snapshots).
-- Los secretos nuevos que se agreguen a `render.yaml` después de crear el servicio no se piden solos: hay que cargarlos a mano en Environment.
+En `render.yaml`: `plan: 0.5c-512mb` (o superior), un disco y la base dentro de él:
+
+```yaml
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DB_PATH
+        value: /var/data/128bpm.db
+```
+
+Con disco cada deploy corta el sitio unos segundos y no se puede tener más de una instancia. Render guarda una copia del disco por día durante 7 días. Si conectás un dominio propio, definí `PUBLIC_BASE_URL=https://tu-dominio` y actualizá el webhook. Los secretos que se agregan a `render.yaml` después de crear el servicio hay que cargarlos a mano en Environment.
 
 ## Correr
 

@@ -781,9 +781,25 @@ setInterval(() => reconcile().catch(() => {}), 15 * 60_000).unref();
 const runReminders = () => sendDueReminders().catch((e) => console.error("[recordatorios]", e.message));
 setInterval(runReminders, 30 * 60_000).unref();
 
+// Usuario del panel definido por variables de entorno. Sirve donde no hay consola para correr
+// `npm run admin` ni disco persistente (Render gratis): se crea al arrancar si no existe.
+async function ensureEnvAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return;
+  if (password.length < 12) return console.error("[panel] ADMIN_PASSWORD tiene que tener al menos 12 caracteres.");
+  if (db.prepare("SELECT 1 FROM admins WHERE email = ?").get(email)) return;
+  db.prepare("INSERT INTO admins (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)").run(
+    email, process.env.ADMIN_NAME?.trim() || "Equipo 128BPM", await hashPassword(password), nowIso(),
+  );
+  audit("sistema", "equipo_alta", { email, origen: "ADMIN_EMAIL" });
+  console.log(`[panel] Usuario ${email} creado desde ADMIN_EMAIL.`);
+}
+
 const server = app.listen(Number(PORT), () => {
   console.log(`128BPM Trips en http://localhost:${PORT}`);
   if (!MP_WEBHOOK_SECRET) console.warn("Sin MP_WEBHOOK_SECRET: las notificaciones no se validan (solo para desarrollo).");
+  ensureEnvAdmin().catch((e) => console.error("[panel]", e.message));
   expireHolds();
   runReminders();
   getNotAllowedTypes().catch((e) => console.error("No se pudieron leer los medios de pago:", e.message));

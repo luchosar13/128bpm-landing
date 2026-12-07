@@ -1,35 +1,37 @@
 # Blueprint de Render: https://render.com/docs/blueprint-spec
-# Un solo servicio web (Express) con un disco persistente para la base SQLite.
+# Versión de PRUEBAS en el plan gratuito. Limitaciones:
+#   - Sin disco: la base SQLite se borra en cada deploy, reinicio o cuando el servicio se duerme
+#     (después de ~15 minutos sin visitas). Arranca de nuevo con el catálogo de ejemplo.
+#   - Dormido no corren las tareas automáticas (vencimiento de lugares, conciliación, recordatorios).
+#   - Sin Shell: el usuario del panel se crea solo al arrancar con ADMIN_EMAIL y ADMIN_PASSWORD.
+# Para producción: plan pago + disco (ver "Pasar a producción" en el README).
 services:
   - type: web
     name: 128bpm-trips
     runtime: node
-    plan: 0.5c-512mb        # el plan free no admite discos
+    plan: free
     region: virginia        # la región más cercana a Argentina; no se puede cambiar después
     branch: main
     autoDeployTrigger: commit
     buildCommand: npm ci
     startCommand: node server.js
     healthCheckPath: /healthz
-    disk:
-      name: datos
-      mountPath: /var/data
-      sizeGB: 1             # se puede agrandar después, nunca achicar
     envVars:
-      - key: DB_PATH
-        value: /var/data/128bpm.db
       - key: SESSION_SECRET
         generateValue: true
-      # Secretos: Render los pide al crear el blueprint (después se editan en Environment).
-      - key: MP_ACCESS_TOKEN
+      # Render los pide al crear el blueprint (después se editan en Environment).
+      - key: MP_ACCESS_TOKEN    # usá el de PRUEBA
         sync: false
-      - key: MP_WEBHOOK_SECRET
+      - key: MP_WEBHOOK_SECRET  # se puede dejar vacío al principio
         sync: false
-      - key: RESEND_API_KEY
+      - key: ADMIN_EMAIL        # usuario del panel
+        sync: false
+      - key: ADMIN_PASSWORD     # mínimo 12 caracteres
+        sync: false
+      - key: RESEND_API_KEY     # opcional: sin esto los emails solo salen en los logs
         sync: false
       - key: MAIL_FROM
         sync: false
       - key: TEAM_EMAIL
         sync: false
       # PUBLIC_BASE_URL no hace falta: sin ella se usa la URL .onrender.com del servicio.
-      # Definila recién cuando conectes un dominio propio (https://tu-dominio).
