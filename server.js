@@ -306,7 +306,7 @@ async function reconcile() {
 const app = express();
 app.set("trust proxy", 1);
 app.use(express.json({ limit: "20kb" }));
-// /1, /2 y /3: la landing con la intro del logo con video de los bocetos A, B y C (ver variantes.js)
+// /1 a /5: la landing con la intro del logo con video de los bocetos A a E (ver variantes.js)
 app.get(VARIANTES.map((n) => `/${n}`), async (req, res, next) => {
   if (req.path.endsWith("/")) return res.redirect(301, req.path.slice(0, -1));
   try {

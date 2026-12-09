@@ -1,0 +1,161 @@
+<!-- Variante /5 · boceto E "Ecualizador": el logo late a 128 BPM con la fiesta adentro; al scrollear la máscara
+     se parte en barras de ecualizador que caen desde el centro hacia los costados, rebotando al ritmo, y dejan el video entero. -->
+<!--@head-->
+<style>
+.lv-intro{--run:130svh}
+.lv-intro .logo-wrap{will-change:clip-path}
+.lv-intro .shade{background:linear-gradient(90deg,rgba(4,17,6,.86) 0%,rgba(4,17,6,.55) 45%,rgba(4,17,6,.1) 80%),linear-gradient(0deg,rgba(4,17,6,.9),rgba(4,17,6,0) 40%)}
+/* tapas cian de las barras */
+.lv-intro .eq{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0}
+.lv-intro .eq i{position:absolute;top:0;left:0;height:3px;background:var(--cian);box-shadow:0 0 14px var(--cian),0 0 2px var(--cian);border-radius:2px;will-change:transform}
+/* lectura del BPM durante la transición */
+.lv-intro .meter{position:absolute;z-index:3;top:clamp(76px,11vh,110px);right:max(4vw,18px);margin:0;display:flex;align-items:baseline;gap:10px;font-family:var(--display);color:var(--hielo);opacity:0;pointer-events:none}
+.lv-intro .meter b{font-weight:400;font-size:clamp(34px,5vw,64px);line-height:1;font-variant-numeric:tabular-nums;color:var(--cian);text-shadow:0 0 24px rgba(15,246,255,.5)}
+.lv-intro .meter span{font-size:11px;letter-spacing:.24em}
+/* mensaje final */
+.lv-intro .copy{left:0;right:0;bottom:clamp(74px,11vh,110px);padding:0 max(4vw,18px);max-width:1240px;margin:0 auto;visibility:hidden}
+.lv-intro .copy .ln{display:block;overflow:hidden;padding-bottom:.06em}
+.lv-intro .copy .ln>span{display:block;will-change:transform}
+.lv-intro .copy h1{font-size:clamp(40px,9vw,136px);line-height:.95;letter-spacing:-.01em;margin:12px 0 22px}
+.lv-intro .copy h1 .outline{-webkit-text-stroke:1.5px var(--cian)}
+.lv-intro .copy .row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 40px}
+.lv-intro .copy p.txt{max-width:500px;margin:0;font-size:18px}
+.lv-intro .btns{display:flex;flex-wrap:wrap;gap:12px}
+.lv-intro .fade{opacity:0}
+/* cinta que corre al pie, un ciclo cada 16 beats */
+.lv-intro .mq{position:absolute;z-index:3;left:0;right:0;bottom:0;overflow:hidden;border-top:1px solid rgba(15,246,255,.35);background:rgba(4,17,6,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none}
+.lv-intro .mq div{display:flex;width:max-content;animation:lv-mq calc(var(--beat) * 32) linear infinite}
+.lv-intro .mq span{flex:none;padding:14px 0;font-family:var(--display);font-size:12px;letter-spacing:.3em;text-transform:uppercase;white-space:nowrap;color:var(--hielo)}
+@keyframes lv-mq{to{transform:translateX(-50%)}}
+@media(min-width:701px){.lv-intro .vbtn{bottom:max(58px,calc(env(safe-area-inset-bottom) + 44px))}}
+@media(max-width:700px){.lv-intro .copy p.txt{font-size:16px}.lv-intro .copy{bottom:64px}.lv-intro .meter{top:auto;bottom:calc(64px + 46vh);right:auto;left:max(4vw,18px)}}
+@media(max-width:700px) and (max-height:700px){.lv-intro .meter{display:none}}
+.rm .lv-intro .copy,.rm .lv-intro .copy .fade,.rm .lv-intro .copy .ln>span{visibility:visible;opacity:1!important;transform:none!important}
+.rm .lv-intro .eq,.rm .lv-intro .meter{display:none}
+.rm .lv-intro .mq{position:relative;opacity:1}
+@media (prefers-reduced-motion:reduce){.lv-intro .mq div{animation:none}}
+</style>
+<!--@body-->
+<section class="lv-intro" id="top" aria-label="Presentación">
+  <div class="lv-stage">
+    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/poster.jpg" aria-hidden="true"></video>
+    <div class="shade"></div>
+    <div class="logo-wrap"><p class="cap" aria-hidden="true">TRIPS</p></div>
+    <div class="eq" aria-hidden="true"></div>
+    <p class="meter" aria-hidden="true"><b>000</b><span>BPM</span></p>
+    <p class="hint" aria-hidden="true"><span class="dot"></span> <span data-i="lvHint4">Scrolleá y subí el volumen</span></p>
+    <p class="vstatus" role="status" hidden></p>
+    <button class="vbtn" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Pausar video</span></button>
+    <div class="copy">
+      <p class="lbl fade" data-i="lvK">Experiencia 2027</p>
+      <h1 class="d"><span class="ln"><span data-i="lvD1">Londres</span></span><span class="ln"><span class="outline" data-i="lvD2">→ Ibiza</span></span></h1>
+      <div class="row fade">
+        <p class="txt" data-i="lvB2">Dos destinos, una misma energía. Nosotros nos ocupamos de la organización; vos, de vivir la experiencia.</p>
+        <div class="btns"><a class="btn cta" href="#reserva" data-i="heroCta">Reservar mi lugar</a><a class="btn ghost" href="#viaje" data-i="heroCta2">Ver el viaje</a></div>
+      </div>
+    </div>
+    <div class="mq" aria-hidden="true"><div><span data-i="lvMq">Londres&nbsp;&nbsp;✦&nbsp;&nbsp;Ibiza&nbsp;&nbsp;✦&nbsp;&nbsp;128 BPM&nbsp;&nbsp;✦&nbsp;&nbsp;Experiencia 2027&nbsp;&nbsp;✦&nbsp;&nbsp;</span><span data-i="lvMq">Londres&nbsp;&nbsp;✦&nbsp;&nbsp;Ibiza&nbsp;&nbsp;✦&nbsp;&nbsp;128 BPM&nbsp;&nbsp;✦&nbsp;&nbsp;Experiencia 2027&nbsp;&nbsp;✦&nbsp;&nbsp;</span><span data-i="lvMq">Londres&nbsp;&nbsp;✦&nbsp;&nbsp;Ibiza&nbsp;&nbsp;✦&nbsp;&nbsp;128 BPM&nbsp;&nbsp;✦&nbsp;&nbsp;Experiencia 2027&nbsp;&nbsp;✦&nbsp;&nbsp;</span><span data-i="lvMq">Londres&nbsp;&nbsp;✦&nbsp;&nbsp;Ibiza&nbsp;&nbsp;✦&nbsp;&nbsp;128 BPM&nbsp;&nbsp;✦&nbsp;&nbsp;Experiencia 2027&nbsp;&nbsp;✦&nbsp;&nbsp;</span></div></div>
+  </div>
+</section>
+<!--@scripts-->
+<script>
+{
+  const root = document.querySelector('.lv-intro');
+  const $ = (s) => root.querySelector(s);
+  const copy = $('.copy'), shade = $('.shade'), hint = $('.hint'), cap = $('.cap'), wrap = $('.logo-wrap');
+  const eq = $('.eq'), meter = $('.meter'), meterN = meter.querySelector('b'), mq = $('.mq');
+  const lines = [...root.querySelectorAll('.copy .ln>span')], fades = [...root.querySelectorAll('.copy .fade')];
+  const BEAT = 60000 / 128;
+  // ruido determinista por barra y por beat: cada golpe sube un poco distinto
+  const noise = (i, n) => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+  let N = 0, caps = [], P = 0, reduced = false, live = true, c;
+
+  function bars(count) {
+    if (count === N) return;
+    N = count; eq.textContent = '';
+    caps = Array.from({ length: N }, () => eq.appendChild(document.createElement('i')));
+  }
+
+  function draw(now) {
+    if (!c || !c.z) return;
+    const p = P;
+    // pulso del beat: golpe seco que decae
+    const ph = (now % BEAT) / BEAT, kick = Math.exp(-ph * 6), beatN = Math.floor(now / BEAT);
+
+    // 1) el logo late con la fiesta adentro y crece un poco
+    const grow = c.ease.inOut(c.seg(p, 0, .3));
+    const breathe = 1 + .022 * kick * (1 - c.seg(p, .3, .45));
+    c.zoom(c.lerp(1, 1.45, grow) * breathe);
+    c.video.style.transform = `scale(${c.lerp(1.18, 1, c.ease.out(c.seg(p, 0, .8))) * (1 + .008 * kick)})`;
+    hint.style.opacity = cap.style.opacity = 1 - c.seg(p, 0, .1);
+
+    // 2) la máscara se parte en barras de ecualizador que caen del centro hacia afuera
+    bars(c.vw < 700 ? 12 : c.vw < 1100 ? 20 : 28);
+    const start = .2, spread = .26, fall = .3;
+    const gap = c.lerp(0, Math.min(8, c.vw / N * .14), c.seg(p, start, start + .06));
+    const w = c.vw / N, vh = c.vh;
+    const pts = [];
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      const d = Math.abs(i - (N - 1) / 2) / ((N - 1) / 2);
+      const a = start + d * spread;
+      const u = c.seg(p, a, a + fall);
+      // rebote al ritmo: máximo a mitad de la caída, distinto en cada barra
+      const amp = .32 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (.35 + .65 * noise(i, beatN));
+      const h = c.clamp((1 - c.ease.in(u)) * (1 - amp * kick) - (u > 0 ? .015 : 0));
+      if (h > 0) any = true;
+      const x0 = i * w + (i ? gap / 2 : 0), x1 = (i + 1) * w - (i < N - 1 ? gap / 2 : 0);
+      const top = (1 - h) * vh;
+      pts.push(`${x0}px ${vh}px`, `${x0}px ${top}px`, `${x1}px ${top}px`, `${x1}px ${vh}px`);
+      const cp = caps[i];
+      cp.style.width = (x1 - x0) + 'px';
+      cp.style.transform = `translate(${x0}px, ${top - 3}px)`;
+      cp.style.opacity = u > 0 && h > .004 ? 1 : 0;
+    }
+    if (p < start) wrap.style.clipPath = 'none';
+    else wrap.style.clipPath = any ? `polygon(0px ${vh}px, ${pts.join(',')}, ${c.vw}px ${vh}px)` : 'inset(100% 0 0 0)';
+    eq.style.opacity = c.seg(p, start, start + .04) * (1 - c.seg(p, .78, .84));
+
+    // lectura de BPM: cuenta hasta 128 mientras caen las barras
+    const m = c.seg(p, start, .7);
+    meter.style.opacity = c.seg(p, start, start + .06) * (1 - c.seg(p, .76, .84));
+    meterN.textContent = String(Math.round(128 * c.ease.out(m))).padStart(3, '0');
+    meter.style.transform = `scale(${1 + .06 * kick * (m > 0 && m < 1 ? 1 : 0)})`;
+
+    // 3) mensaje: líneas que suben desde su máscara, una detrás de otra
+    shade.style.opacity = c.seg(p, .55, .85);
+    copy.style.visibility = p > .7 ? 'visible' : 'hidden';
+    lines.forEach((el, i) => {
+      const q = c.ease.out(c.seg(p, .72 + i * .05, .86 + i * .05));
+      el.style.transform = `translateY(${(1 - q) * 110}%)`;
+    });
+    fades.forEach((el, i) => {
+      const q = c.ease.out(c.seg(p, .76 + i * .08, .94 + i * .04));
+      el.style.opacity = q;
+      el.style.transform = `translateY(${(1 - q) * 18}px)`;
+    });
+    mq.style.opacity = c.seg(p, .82, .96);
+  }
+
+  // el beat corre solo (no depende del scroll), así que hay un loop propio mientras la intro está en pantalla
+  function loop(now) {
+    if (live && !reduced && !document.hidden) draw(now);
+    requestAnimationFrame(loop);
+  }
+  new IntersectionObserver((es) => { live = es[0].isIntersecting; }).observe(root);
+
+  c = LogoIntro({
+    root,
+    render(p, ctx, rm) {
+      c = ctx; P = p; reduced = rm;
+      if (rm) {
+        ctx.zoom(1); ctx.video.style.transform = ''; wrap.style.clipPath = 'none';
+        return;
+      }
+      draw(performance.now());
+    }
+  });
+  requestAnimationFrame(loop);
+}
+</script>
