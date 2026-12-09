@@ -1,5 +1,5 @@
-// /1, /2 y /3: la landing real (public/index.html) con la intro del logo con video
-// de los bocetos A, B y C. Se arman en el servidor a partir de index.html, así hay
+// /1 a /5: la landing real (public/index.html) con la intro del logo con video
+// de los bocetos A a E. Se arman en el servidor a partir de index.html, así hay
 // una sola landing que mantener: reservas, pagos, cuenta y panel son los mismos.
 //
 // index.html marca dos bloques: <!--@intro ...--> … <!--@/intro--> (la animación del
@@ -8,7 +8,7 @@
 // <!--@head--> (estilos), <!--@body--> (la intro) y <!--@scripts--> (su animación).
 import { readFile, stat } from "node:fs/promises";
 
-export const VARIANTES = ["1", "2", "3"];
+export const VARIANTES = ["1", "2", "3", "4", "5"];
 
 const INDEX = new URL("./public/index.html", import.meta.url);
 const DIR = new URL("./intro-variantes/", import.meta.url);

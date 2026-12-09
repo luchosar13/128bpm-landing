@@ -1,0 +1,97 @@
+<!-- Variante /4 · boceto D "Ecualizador limpio": la idea de /5 depurada. El logo late a 128 BPM; al scrollear
+     la máscara se parte en pocas barras anchas que bajan del centro hacia afuera con un solo rebote al ritmo.
+     Sin contador, sin cinta y sin brillos: al final queda el video y un único mensaje. -->
+<!--@head-->
+<style>
+.lv-intro{--run:110svh}
+.lv-intro .logo-wrap{will-change:clip-path}
+.lv-intro .shade{background:linear-gradient(0deg,rgba(4,17,6,.9),rgba(4,17,6,.35) 65%,rgba(4,17,6,.2))}
+.lv-intro .copy{left:0;right:0;bottom:clamp(80px,12vh,130px);padding:0 max(4vw,18px);max-width:1240px;margin:0 auto;visibility:hidden}
+.lv-intro .copy h1{font-size:clamp(34px,6.4vw,96px);line-height:1;letter-spacing:-.01em;margin:0 0 28px;text-wrap:balance}
+.lv-intro .copy h1 .ar{color:var(--cian)}
+.lv-intro .copy .ln{display:block;overflow:hidden;padding-bottom:.06em}
+.lv-intro .copy .ln>span{display:block;will-change:transform}
+.lv-intro .btns{display:flex;flex-wrap:wrap;gap:12px;opacity:0}
+.rm .lv-intro .copy,.rm .lv-intro .btns,.rm .lv-intro .copy .ln>span{visibility:visible;opacity:1!important;transform:none!important}
+</style>
+<!--@body-->
+<section class="lv-intro" id="top" aria-label="Presentación">
+  <div class="lv-stage">
+    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/poster.jpg" aria-hidden="true"></video>
+    <div class="shade"></div>
+    <div class="logo-wrap"><p class="cap" aria-hidden="true">TRIPS</p></div>
+    <p class="hint" aria-hidden="true"><span class="dot"></span> <span data-i="lvHint3">Scrolleá</span></p>
+    <p class="vstatus" role="status" hidden></p>
+    <button class="vbtn" type="button" aria-pressed="false"><i aria-hidden="true"></i><span>Pausar video</span></button>
+    <div class="copy">
+      <h1 class="d"><span class="ln"><span data-i="lvD1">Londres</span></span><span class="ln"><span data-i="lvE1"><span class="ar">→</span> Ibiza 2027</span></span></h1>
+      <div class="btns"><a class="btn cta" href="#reserva" data-i="heroCta">Reservar mi lugar</a><a class="btn ghost" href="#viaje" data-i="heroCta2">Ver el viaje</a></div>
+    </div>
+  </div>
+</section>
+<!--@scripts-->
+<script>
+{
+  const root = document.querySelector('.lv-intro');
+  const $ = (s) => root.querySelector(s);
+  const copy = $('.copy'), shade = $('.shade'), hint = $('.hint'), cap = $('.cap'), wrap = $('.logo-wrap'), btns = $('.btns');
+  const lines = [...root.querySelectorAll('.copy .ln>span')];
+  const BEAT = 60000 / 128;
+  let P = 0, reduced = false, live = true, c;
+
+  function draw(now) {
+    if (!c || !c.z) return;
+    const p = P;
+    const kick = Math.exp(-((now % BEAT) / BEAT) * 6);
+
+    // 1) el logo late con la fiesta adentro
+    const grow = c.ease.inOut(c.seg(p, 0, .3));
+    c.zoom(c.lerp(1, 1.3, grow) * (1 + .018 * kick * (1 - c.seg(p, .25, .4))));
+    c.video.style.transform = `scale(${c.lerp(1.12, 1, c.ease.out(c.seg(p, 0, .8)))})`;
+    hint.style.opacity = cap.style.opacity = 1 - c.seg(p, 0, .1);
+
+    // 2) pocas barras anchas que bajan del centro hacia afuera, todas con el mismo pulso
+    const N = c.vw < 700 ? 6 : 10;
+    const start = .18, spread = .2, fall = .34;
+    const w = c.vw / N, vh = c.vh, gap = c.lerp(0, 2, c.seg(p, start, start + .05));
+    const pts = [];
+    let any = false;
+    for (let i = 0; i < N; i++) {
+      const d = Math.abs(i - (N - 1) / 2) / ((N - 1) / 2);
+      const a = start + d * spread, u = c.seg(p, a, a + fall);
+      const h = c.clamp((1 - c.ease.inOut(u)) * (1 - .08 * Math.sin(Math.PI * u) * kick));
+      if (h > 0) any = true;
+      const x0 = i * w + (i ? gap / 2 : 0), x1 = (i + 1) * w - (i < N - 1 ? gap / 2 : 0), top = (1 - h) * vh;
+      pts.push(`${x0}px ${vh}px`, `${x0}px ${top}px`, `${x1}px ${top}px`, `${x1}px ${vh}px`);
+    }
+    wrap.style.clipPath = p < start ? 'none' : any ? `polygon(0px ${vh}px, ${pts.join(',')}, ${c.vw}px ${vh}px)` : 'inset(100% 0 0 0)';
+
+    // 3) un único mensaje
+    shade.style.opacity = c.seg(p, .6, .85);
+    copy.style.visibility = p > .7 ? 'visible' : 'hidden';
+    lines.forEach((el, i) => {
+      const q = c.ease.out(c.seg(p, .72 + i * .06, .88 + i * .06));
+      el.style.transform = `translateY(${(1 - q) * 110}%)`;
+    });
+    const q = c.ease.out(c.seg(p, .84, .98));
+    btns.style.opacity = q;
+    btns.style.transform = `translateY(${(1 - q) * 14}px)`;
+  }
+
+  function loop(now) {
+    if (live && !reduced && !document.hidden && P < .75) draw(now); // el pulso solo importa mientras quedan logo o barras
+    requestAnimationFrame(loop);
+  }
+  new IntersectionObserver((es) => { live = es[0].isIntersecting; }).observe(root);
+
+  c = LogoIntro({
+    root,
+    render(p, ctx, rm) {
+      c = ctx; P = p; reduced = rm;
+      if (rm) { ctx.zoom(1); ctx.video.style.transform = ''; wrap.style.clipPath = 'none'; return; }
+      draw(performance.now());
+    }
+  });
+  requestAnimationFrame(loop);
+}
+</script>
