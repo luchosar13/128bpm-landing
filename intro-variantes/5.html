@@ -38,7 +38,7 @@
 <!--@body-->
 <section class="lv-intro" id="top" aria-label="Presentación">
   <div class="lv-stage">
-    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/poster.jpg" aria-hidden="true"></video>
+    <video class="vid" autoplay muted loop playsinline preload="metadata" poster="/intro/contraluz-poster.jpg" aria-hidden="true"></video>
     <div class="shade"></div>
     <div class="logo-wrap"><p class="cap" aria-hidden="true">TRIPS</p></div>
     <div class="eq" aria-hidden="true"></div>
@@ -59,6 +59,8 @@
 </section>
 <!--@scripts-->
 <script>
+// video propio de /4 y /5: público a contraluz en 1080p (Pexels 2022395, licencia libre); las demás siguen con fiesta-720
+window.VIDEO_SRCS = [{ type: 'video/webm; codecs="vp9"', url: '/intro/contraluz-1080.webm' }, { type: 'video/mp4', url: '/intro/contraluz-1080.mp4' }];
 {
   const root = document.querySelector('.lv-intro');
   const $ = (s) => root.querySelector(s);
@@ -88,6 +90,9 @@
     const breathe = 1 + .022 * kick * (1 - c.seg(p, .3, .45));
     c.zoom(c.lerp(1, 1.45, grow) * breathe);
     c.video.style.transform = `scale(${c.lerp(1.18, 1, c.ease.out(c.seg(p, 0, .8))) * (1 + .008 * kick)})`;
+    // los videos son oscuros: dentro de las letras se iluminan para que se lean, y al abrirse vuelven a su tono
+    const lit = 1 - c.ease.inOut(c.seg(p, .2, .65));
+    c.video.style.filter = lit > 0 ? `brightness(${1 + 1.3 * lit}) saturate(${1 + .35 * lit})` : '';
     hint.style.opacity = cap.style.opacity = 1 - c.seg(p, 0, .1);
 
     // 2) la máscara se parte en barras de ecualizador que caen del centro hacia afuera
@@ -150,7 +155,7 @@
     render(p, ctx, rm) {
       c = ctx; P = p; reduced = rm;
       if (rm) {
-        ctx.zoom(1); ctx.video.style.transform = ''; wrap.style.clipPath = 'none';
+        ctx.zoom(1); ctx.video.style.transform = ''; ctx.video.style.filter = ''; wrap.style.clipPath = 'none';
         return;
       }
       draw(performance.now());
